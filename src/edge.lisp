@@ -37,9 +37,13 @@
 ;;;        a first-byte and a head deadline), not by this file.
 ;;;
 ;;; Honestly NOT closed here (architectural, stay out of process):
-;;;   1.3  SNI with several certificates on one port — one acceptor
-;;;        still holds one TLS context; serve each hostname from its
-;;;        own acceptor (each with its own cert) instead.
+;;;   1.3  SNI with several certificates on one port is closed by sni.lisp:
+;;;        sites carrying :ssl-certificate-file + :ssl-privatekey-file are
+;;;        served their own certificate on the shared TLS port, chosen from
+;;;        the ClientHello before any byte is decrypted. What stays true is
+;;;        the rotation caveat: SNI contexts are built once and cached, so
+;;;        a rotated SNI file needs SNI-CLEAR-CONTEXT-CACHE (the default
+;;;        certificate is re-read per handshake and needs no such call).
 ;;;   1.11 TLS policy upkeep — cl+ssl/OpenSSL defaults still need
 ;;;        watching; this file sets no ciphers.
 (in-package #:hunchen3)
@@ -53,6 +57,14 @@
   (security-headers nil :type list)
   (proxy-read-timeout 300 :type integer)
   (backend-port nil)
+  ;; Per-site TLS identity for SNI (sni.lisp): when both are set, this
+  ;; site's certificate is served to clients whose ClientHello names the
+  ;; site's hostname or apex -- one port, several certificates. Both unset
+  ;; means "no per-site certificate" (the acceptor's default serves it).
+  ;; PASSWORD is passed through to OpenSSL for encrypted keys.
+  (ssl-certificate-file nil :type (or null string))
+  (ssl-privatekey-file nil :type (or null string))
+  (ssl-privatekey-password nil :type (or null string))
   (acme-root nil :type (or null string))
   (https-only nil :type boolean)
   ;; Static files (static.lisp): default-OFF. Both knobs are needed —
@@ -213,6 +225,17 @@
                  (when (zerop (length (edge-site-server-header site)))
                    (push (format nil "site ~a has an empty Server header" apex)
                          errors))
+                 ;; SNI identity is a pair: a certificate without its key
+                 ;; (or the reverse) can never complete a handshake, so it
+                 ;; is a config error, not a silent fallback.
+                 (let ((cert (edge-site-ssl-certificate-file site))
+                       (key (edge-site-ssl-privatekey-file site)))
+                   (when (and cert (null key))
+                     (push (format nil "site ~a lists :ssl-certificate-file without :ssl-privatekey-file" apex)
+                           errors))
+                   (when (and key (null cert))
+                     (push (format nil "site ~a lists :ssl-privatekey-file without :ssl-certificate-file" apex)
+                           errors)))
                  ;; Static files are default-OFF: ENABLED needs a ROOT.
                  ;; A ROOT without ENABLED is inert, not an error.
                  (when (and (edge-site-static-enabled site)
