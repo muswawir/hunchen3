@@ -78,9 +78,11 @@ All of it is environment, read once at boot by `limits-configure-from-env`:
 | `HUNCHEN3_LIMITS` | on | `off` disables gate, deadlines and caps entirely (`:BYPASS`) |
 | `HUNCHEN3_MAX_CONNECTIONS` | 400 | live connections (gated + working); `0` = unlimited |
 | `HUNCHEN3_MAX_PER_IP` | 32 | live connections per peer; `0` = unlimited |
-| `HUNCHEN3_LOOPBACK_EXEMPT` | on | exempt `127.0.0.0/8` and `::1` from the per-IP cap |
+| `HUNCHEN3_LOOPBACK_EXEMPT` | on | exempt `127.0.0.0/8` and `::1` from the per-IP cap *and* the rate bucket |
 | `HUNCHEN3_FIRST_BYTE_TIMEOUT` | 10 | seconds a gated socket may stay silent |
 | `HUNCHEN3_HEAD_TIMEOUT` | 15 | seconds, wall clock, to finish the request head |
+| `HUNCHEN3_RATE_LIMIT` | 0 | admitted connections/second per peer (float allowed); `0` = off |
+| `HUNCHEN3_RATE_BURST` | 0 | bucket capacity per peer; `0` = off |
 
 `GET /hunchen3/status` reports the layer next to the PID:
 
@@ -124,7 +126,7 @@ free:
 - **Static files.** No `sendfile`, no range requests, no etag — every byte
   goes through Lisp.
 - **Upstream proxying / load balancing.** There is nothing to proxy to.
-- **gzip/brotli**, access logs in nginx format, `limit_req` token buckets,
+- **gzip/brotli**, access logs in nginx format,
   and fault isolation between virtual hosts.
 - **Virtual hosts as data.** Per-host `Server` branding, security headers,
   `www` → apex redirects and per-site body ceilings are in the edge config
@@ -134,6 +136,58 @@ free:
 What it *does* mean: a single hunchen3 process on a public address now
 degrades by shedding (503) rather than by hanging, and a hostile client costs
 ~200 bytes of Lisp state and one poll slot per connection up to the caps.
+
+## Rate limiting (`limit_req`, nodelay)
+
+In addition to the three stages above — which keep their numbers — an
+*opt-in* token bucket bounds the rate at which a peer may open connections,
+nginx-`limit_req` style with `nodelay` semantics:
+
+- Each admitted connection consumes one token for its peer key (`limits-peer-key`).
+  The bucket refills at `HUNCHEN3_RATE_LIMIT` tokens/second (fractional rates
+  allowed) up to `HUNCHEN3_RATE_BURST` tokens, computed from a timestamp — the
+  hot path never sleeps. New peers start full, so the first `BURST` requests
+  pass and then the rate binds.
+- An empty bucket sheds the connection *at once* with a `503` and a
+  `Retry-After` computed from the deficit (`(1 - tokens) / rate`, ceiling,
+  minimum 1 second). There is deliberately no delay option, bounded or
+  otherwise: a waiting peer would hold a worker, which is exactly what the
+  gate exists to prevent.
+- Rejection happens inside `limits-admit-key` *before* any counting, so a
+  rate shed holds no watchdog slot and leaks no admission count — the socket
+  is never armed, and `limits-release` has nothing to give back. The caps are
+  checked first, so every rejection lands in exactly one counter: `:shed` for
+  the caps, `:rate-limited` (in `limits-stats`, next to `:shed`) for the bucket.
+- The bucket table is bounded: at most 4096 distinct peers
+  (`*limits-rate-max-entries*`); inserting past that evicts the
+  least-recently-updated bucket. A peer that never returns is therefore
+  eventually forgotten, and memory stays O(bound) no matter how many peers
+  arrive. `limits-stats` also reports `:rate-peers`, the current count.
+- Default is **off**: both knobs are `0`, and unset means `0`. With the bucket
+  off the layer behaves byte-for-byte as before — no 503s, no buckets, and
+  the cap `503` keeps its historical `Retry-After: 1`.
+- Loopback follows the same flag as the per-IP cap: with
+  `HUNCHEN3_LOOPBACK_EXEMPT` on (the default), `127.0.0.0/8` and `::1` never
+  touch the bucket, so health probes cannot spend the budget.
+
+One token covers one admitted connection, which is one request for
+`Connection: close` traffic; requests reusing a keep-alive connection share
+that connection's token. The per-peer concurrency cap above is what bounds
+simultaneous keep-alive abusers.
+
+This is a **connection** limiter, not a request limiter, and the difference is
+not cosmetic: an h2 client multiplexes every request over one connection, and
+an h1 keep-alive client reuses one connection for a whole session, so both
+spend a single token for arbitrarily many requests. It stops connection floods
+and `Connection: close` clients; it does not stop a single h2 stream of abuse.
+Per-request accounting belongs in the request path (after the head parses,
+where the method and path are known), not at admit time, and is deliberately
+not attempted here.
+
+`tests/rate-test.lisp` (`:hunchen3-rate-limit`) pins the behaviour: burst N
+then 503 with the correct `Retry-After`, refill against a measured rate,
+peer independence, disabled-by-default, and a bounded table under 500
+distinct peers.
 
 ## How this was measured (and how to re-measure)
 
