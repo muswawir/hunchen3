@@ -377,11 +377,38 @@ chunk normalization, and HTTP/2."))
     ;; first client arrives (quic-backend-listener would signal there).
     (handler-case
         (progn (load-rsa-private-key key)
-               (read-der-or-pem-file cert))
+               ;; Reading is not parsing: READ-DER-OR-PEM-FILE returns the
+               ;; bytes of any file at all (tests/fixtures/garbage.pem
+               ;; included) without complaint. CERT-SPKI-RSA actually parses
+               ;; it, so a certificate the listener cannot use fails HERE, at
+               ;; start, rather than on the first client handshake.
+               (cert-spki-rsa (read-der-or-pem-file cert)))
       (error (e)
         (error "edge H3 for ~a: cannot read cert/key (~a, ~a): ~a"
                (edge-site-hostname site) cert key e)))
     (list :rsa-key-path key :cert-path cert :host host :port port)))
+
+(defun %edge-h3-serve-thread (acceptor listener port)
+  "SERVE-H3-QUIC with the two obligations of a background serve thread:
+   a closed listener is a CLEAN exit, and nothing else escapes.
+
+   Both matter. QUIC-LISTENER-CLOSE makes the blocked QUIC-ACCEPT signal
+   QUIC-CONN-ERROR (\"listener closed\") — that is how a stopped listener is
+   supposed to end, not a fault. And an unhandled condition in a serve
+   thread terminates the image under --disable-debugger: measured, a plain
+   (serve-h3-quic …) thread turned EDGE-H3-STOP into a dead process. H3 is
+   an optional feature; its teardown, or a hostile H3 client, may never
+   take the h1/h2 edge down with it."
+  (handler-case
+      (serve-h3-quic acceptor listener)
+    (quic-conn-error (e)
+      (format *error-output* "~&[edge-h3] port ~a serve loop ended: ~a~%"
+              port e))
+    (error (e)
+      (format *error-output*
+              "~&[edge-h3] port ~a serve loop failed (edge unaffected): ~a~%"
+              port e)))
+  nil)
 
 (defun edge-h3-start (&key (sites *edge-sites*) (acceptor *server-acceptor*)
                         (host "0.0.0.0"))
@@ -411,7 +438,8 @@ chunk normalization, and HTTP/2."))
                 (let* ((backend (edge-site-h3-backend site :host host))
                        (listener (quic-backend-listener backend))
                        (thread (bt:make-thread
-                                (lambda () (serve-h3-quic acceptor listener))
+                                (lambda ()
+                                  (%edge-h3-serve-thread acceptor listener port))
                                 :name "hunchen3/edge-h3-serve")))
                   (push (list port listener thread) *edge-h3-listeners*)
                   (push (list port listener thread) started)
