@@ -187,6 +187,9 @@ get HTTP/2; \"http/1.1\" or no ALPN get Hunchentoot's normal loop."))
                            (log-connection-error acceptor "sni mapping" e)
                            nil))))
     (alpn-supported-p)
+    ;; The chain has to be on the context BEFORE the handshake binds it; the
+    ;; leaf is installed per connection by CL+SSL either way.
+    (ensure-default-certificate-chain certificate)
     (when *sni-mapping*
       (when (install-server-sni)
         ;; Bad SNI entries are found here, loudly, while the handshake
@@ -196,6 +199,55 @@ get HTTP/2; \"http/1.1\" or no ALPN get Hunchentoot's normal loop."))
             (log-connection-error acceptor "sni context" e)))))
     (cl+ssl:make-ssl-server-stream
      stream :certificate certificate :key key :password password)))
+
+;;; --- the default certificate's CHAIN --------------------------------------
+;;;
+;;; CL+SSL's MAKE-SSL-SERVER-STREAM installs the leaf on each SSL object
+;;; (INSTALL-KEY-AND-CERT -> SSL_use_certificate_file) and takes no chain
+;;; argument at all. A letsencrypt fullchain.pem was therefore served as a lone
+;;; leaf: measured on the box that had run nginx, "0 s:CN = deepreed.com" and
+;;; no "1 s:" line, and every client answered alert 48 (unknown ca) — while
+;;; nginx had sent the chain from that same file. OpenSSL builds the outgoing
+;;; chain from the CONTEXT's extra certificates plus the SSL object's leaf, so
+;;; the chain belongs on the context WITH-NEW-SSL binds. The SNI path already
+;;; did this (SNI-CONTEXT-FOR); this is the same call for the default one.
+
+(defvar *chain-loaded* nil
+  "(NAMESTRING . FILE-WRITE-DATE) already loaded into the global context.
+   Renewal rewrites the file in place, so the date — not the path — is what
+   says the chain changed.")
+
+(defvar *chain-lock* (bt:make-lock "hunchen3-cert-chain"))
+
+(defun ensure-default-certificate-chain (certificate)
+  "Load every certificate in CERTIFICATE's PEM into cl+ssl's global context.
+
+   Returns T when a chain is in place. A file that will not load leaves the
+   previous behaviour (leaf only) and one log line: this must never be able to
+   turn a working handshake into a dead one. The mtime is re-checked on every
+   call, because the edge re-reads the certificate per handshake and a renewal
+   must be picked up without a restart."
+  (when (and certificate (stringp certificate) (plusp (length certificate)))
+    (let* ((path (ignore-errors (probe-file certificate)))
+           (stamp (and path (ignore-errors
+                             (cons (namestring path) (file-write-date path))))))
+      (when stamp
+        (bt:with-lock-held (*chain-lock*)
+          (if (equal stamp *chain-loaded*)
+              t
+              (let ((rc (ignore-errors
+                         (cl+ssl::ssl-ctx-use-certificate-chain-file
+                          cl+ssl::*ssl-global-context*
+                          (namestring path)))))
+                (cond
+                  ((eql 1 rc)
+                   (setf *chain-loaded* stamp)
+                   t)
+                  (t
+                   (format *error-output*
+                           "~&hunchen3: could not load the certificate chain from ~a (~a); serving the leaf alone~%"
+                           path rc)
+                   nil)))))))))
 
 (defun negotiated-h2-p (ssl-stream)
   (string= (server-alpn-protocol ssl-stream) "h2"))
