@@ -321,12 +321,18 @@ chunk normalization, and HTTP/2."))
    Disarming here is what keeps an SSE stream or a long-lived h2 connection
    from being cut for being quiet: only the HEAD is ever timed.
 
+   When the head announces a body and HUNCHEN3_BODY_TIMEOUT is set, the
+   guard also arms the body progress deadline and the body drains through
+   a progress-tracking stream (see LIMITS-CALL-WITH-BODY-GUARD): a body
+   that makes no progress is cut with a 408 that closes the connection,
+   while a slow-but-moving upload and a bodyless SSE stream are untouched.
+
    The edge config is NOT applied here: PROCESS-REQUEST's own body binds
    *REQUEST*, *REPLY* and *HEADERS-SENT*, so an :around method outside it sees
    them unbound. The seam is ACCEPTOR-DISPATCH-REQUEST, one level in."
-  (when (typep (hunchentoot:request-acceptor request) 'hunchen3-server-acceptor)
-    (limits-disarm *limits-current-socket*))
-  (call-next-method))
+  (if (typep (hunchentoot:request-acceptor request) 'hunchen3-server-acceptor)
+      (limits-call-with-body-guard request (lambda () (call-next-method)))
+      (call-next-method)))
 
 (defmethod hunchentoot:acceptor-dispatch-request :around
     ((acceptor hunchen3-server-acceptor) (request hunchentoot:request))
@@ -393,13 +399,14 @@ chunk normalization, and HTTP/2."))
    threw away instead of parking in a thread."
   (setf (hunchentoot:content-type*) "text/plain")
   (let ((st (limits-stats)))
-    (format nil "PID=~A WORKERS=~A LIVE=~A SHED=~A GATE-TIMEOUTS=~A HEAD-TIMEOUTS=~A ~A ARCH=~A LISP=~A~%"
+    (format nil "PID=~A WORKERS=~A LIVE=~A SHED=~A GATE-TIMEOUTS=~A HEAD-TIMEOUTS=~A BODY-TIMEOUTS=~A ~A ARCH=~A LISP=~A~%"
             (sb-posix:getpid)
             *server-active-workers*
             (getf st :live)
             (getf st :shed)
             (getf st :gate-timeouts)
             (getf st :head-timeouts)
+            (getf st :body-timeouts)
             (edge-status-line)
             (machine-type)
             (lisp-implementation-type))))
