@@ -36,6 +36,11 @@ loaded at boot, reloadable on `SIGHUP` without dropping a connection.
 | `:server-header` | the exact `Server` value for this site |
 | `:max-body-bytes` | the largest `Content-Length` this site accepts |
 | `:acme-root` | a webroot: serve `/.well-known/acme-challenge/<token>` from `<root>/.well-known/acme-challenge/<token>` **before** any redirect, so a certificate can be issued for a name that will only exist after it is issued |
+| `:static-enabled` + `:static-root` | opt-in file serving: GET/HEAD under `/static/` from `<root>`, with ETag, conditional GET and ranges — both knobs or nothing; see [static files](#static-files-no-file-server-in-front) |
+| `:static-cache-control` | a verbatim `Cache-Control` value on static replies; unset sends none — no long max-age is imposed on anyone by default |
+| `:h3-enabled` + `:h3-port` + `:h3-cert-file` + `:h3-key-file` | opt-in HTTP/3: a QUIC listener on the site's UDP port serving the same handlers, advertised with `Alt-Svc` over TLS; see [HTTP/3](#http3-opt-in-and-loud-about-it) |
+| `:ssl-certificate-file` + `:ssl-privatekey-file` (+ `:ssl-privatekey-password`) | a per-site certificate, chosen by SNI on the shared TLS port — one port, several certificates; see [SNI](#sni-several-certificates-one-port) |
+| `:hsts-max-age` (+ `:hsts-include-subdomains`, `:hsts-preload`) | `Strict-Transport-Security` on TLS replies, never on the ACME path; nil (the default) is off — and the wire half is still being proven, see [HSTS](#hsts-a-knob-staged--not-proven) |
 | `:https-only` | `t` answers any non-TLS request with one `301` to `https://<apex><uri>` (nginx's `listen 80; return 301 https://…`). The ACME challenge is exempt — it has to be reachable over plain HTTP |
 | `:security-headers` | alist of extra response headers, verbatim |
 
@@ -138,24 +143,163 @@ status     : EDGE-GEN=3 EDGE-SITES=2 EDGE-RELOAD=ok
 
 Honest list. Everything here is architectural, or belongs to another layer:
 
-- **SNI with several certificates on one port.** One acceptor holds one TLS
-  context; run one acceptor per hostname, each with its own certificate,
-  instead. `cl+ssl:make-ssl-server-stream` takes a single `:certificate` /
-  `:key` and has no servername callback.
-- **TLS policy upkeep** (ciphers, OCSP stapling, HSTS). This code sets none.
-- **Static file serving**: no `sendfile`, no range requests, no `etag`
-  (an ACME token is the one file read from disk, and it is read whole).
+- **Upstream proxying / load balancing**: there is nothing to proxy to.
+  (todo.txt item 4: DECLINED, not deferred.)
+- **TLS policy upkeep, half.** HSTS and cipher/version knobs exist (see
+  [HSTS](#hsts-a-knob-staged--not-proven) above), but the wire half is
+  still being proven and OCSP stapling needs new CFFI plus a responder
+  loop. The defaults still need watching.
+- **Static file serving, half.** Per-site serving with validators and ranges
+  exists (see [static files](#static-files-no-file-server-in-front) above);
+  there is still no `sendfile` (buffered streams forbid it) and no multipart
+  ranges or range-aware compression.
 - **Compression is gzip only** (`src/compress.lisp`): no brotli. It compresses
   compressible types over 1 KiB, honours `q=0`, adds `Vary`, and refuses
   `text/event-stream` — a stream that arrives all at once is not a stream.
-- **Upstream proxying / load balancing**: there is nothing to proxy to.
-- **`limit_req` token buckets and per-host fault isolation.**
-- **Request-body deadlines** (`client_body_timeout`): the ceiling is decided
-  from `Content-Length`, but an *allowed* body can still be dribbled.
-  Admission caps and the head deadline are in [limits](limits.md).
+- **Request accounting.** The admission layer counts *connections*
+  ([limits](limits.md)): one h1 keep-alive session or one multiplexed h2
+  connection is one token for arbitrarily many requests. Per-request
+  accounting belongs after the head parses and is deliberately not attempted.
+- **Request-body handling past the deadline.** An *allowed* body that keeps
+  moving is fine, but write deadlines, per-stream h2 budgets and body
+  buffering to a temp file are not implemented. Admission caps and both
+  deadlines are in [limits](limits.md).
 
 Connection absorption itself (caps, first-byte gate, head deadline) is no
 longer on this list: that is `src/limits.lisp`.
+
+## Static files: no file server in front
+
+One fixture image used to be served with `HUNCHENTOOT:HANDLE-STATIC-FILE`:
+no ETag, no Range, no conditional GET. `src/static.lisp` is the replacement,
+per site and default-OFF — a site serves files only when **both**
+`:static-enabled` and `:static-root` are set, so enabling half the knob (or
+none of it) changes nothing about what the handlers serve.
+
+What an enabled site does with GET or HEAD under `/static/`: a strong ETag
+built from mtime and size (one-second granularity — two writes in the same
+second at the same size share a tag, which is the documented price of not
+hashing the body per request), `If-None-Match` winning over
+`If-Modified-Since` for the `304` exactly as RFC 9110 §13.1.3 orders it, one
+byte range per request (`Accept-Ranges: bytes`, open-ended and suffix forms;
+a request naming several ranges is answered with the **first** as a single
+`206` — a broken multipart body is never served), an unsatisfiable range
+answered `416` with `Content-Range: bytes */SIZE`, and HEAD sending headers
+only, never a body.
+
+The security surface is the path mapping, and it refuses rather than falls
+through: a `..` segment or a symlink (or junction) resolving outside the
+root is a `403` answered authoritatively, never passed on to whatever the
+dispatch table happens to hold — a refusal must not depend on handler
+registration. Anything else unmappable is inert, not loud: a missing file
+or a directory is `:PASS`, so dispatch answers its usual `404`, and a
+non-regular file (a fifo would park the worker on open) is passed over too.
+An enabled prefix *with* a handler under it shadows that handler, which is
+the operator's explicit choice; enabling the feature where nothing lives
+under `/static/` changes nothing.
+
+Two deliberate non-goals. There is **no `sendfile`**: the reply goes through
+Hunchentoot's buffered streams, and a `sendfile` issued on the fd underneath
+them would race whatever those streams still hold — the accepted bar is a
+bounded 64 KiB read/write loop, one reused buffer, never a slurp. And
+static bodies are **never gzipped**: the served path bypasses the compressor
+entirely (a 206 that never passes through the compressor cannot be
+corrupted by it), at the price that compressible statics travel
+uncompressed. `Cache-Control`, when the site sets one, is echoed verbatim;
+no header is sent by default.
+
+## HTTP/3: opt-in, and loud about it
+
+A site opts in with `:h3-enabled` plus `:h3-port`, `:h3-cert-file` and
+`:h3-key-file` — an enabled site missing any of them is a config error,
+rejected at load, and two sites may not claim one UDP port. Off (the
+default) means byte-for-byte the old behaviour: no `Alt-Svc` header, no UDP
+bind, no thread. On means `edge-h3-start` binds the site's port and serves
+QUIC through the running acceptor's Hunchentoot pipeline, so an H3 request
+runs the same handlers — and the same edge config — as h1/h2.
+
+Discovery is `Alt-Svc: h3=":port"; ma=86400`, and it is gated the same way
+HSTS is: **only over TLS, never on the ACME path**. A plaintext
+advertisement would be useless (same reasoning as HSTS), and the challenge
+path must stay exactly the challenge bytes.
+
+The failure mode is the point, so it is stated as an operator note: H3
+misconfiguration **never takes the edge down**. A missing or unparseable
+cert, an occupied port, a dead serve thread — every one of them is loud (a
+clear error at `edge-h3-start`, a journal line from the serve thread) and
+contained (the acceptor start/stop hooks swallow H3 errors after logging
+them), because a bad UDP knob must not cost the box its h1/h2 edge.
+`edge-h3-start` is transactional across sites: the first failure closes
+whatever this call already opened, so there is never a half-started set.
+
+The restart limitation is architectural, not a bug to file: the H3 listener
+binds its own UDP socket inside the process (it is not the systemd socket
+unit's listener), and QUIC connection state lives in-process with it. A
+restart therefore ends every QUIC session, and clients make a new one — or
+fall back to h1/h2, which is what `Alt-Svc` is for. See
+[deployment](deployment.md#3-automated-upgrades-hunchen3-upgrade): H3 is the
+one thing the zero-downtime swap does not carry over.
+
+One more honesty note: a full client-side QUIC handshake is **not** verified
+by the suite (`:hunchen3-h3-listener` says so in its header — driving one
+needs a TLS 1.3 client path that is a project of its own). The listener
+being bound, its port registered and its thread started is pinned; the
+handshake on top of it is not. The wire check for a human with certs is
+`curl --http3-only -sv https://host:port/`.
+
+## SNI: several certificates, one port
+
+nginx-h.txt gap 1.3 said one acceptor holds one TLS context and left it at
+that. `src/sni.lisp` closes it with the half cl+ssl never wrapped: cl+ssl
+does only the *client* side of SNI (`SSL_set_tlsext_host_name`), so the
+server side is one OpenSSL entry point bound directly with CFFI — the
+servername callback installed on cl+ssl's global context (the same
+discipline as the ALPN selector), switching the connection to a per-hostname
+`SSL_CTX` built once and cached per (cert, key, password).
+
+Off unless asked: with no per-site certificate anywhere there is no mapping,
+and with no mapping the callback is never installed — behaviour exactly as
+before. A site opts in by carrying `:ssl-certificate-file` plus
+`:ssl-privatekey-file` (password optional), and its hostname *and* apex both
+select its certificate. An unknown or absent servername keeps the default
+certificate rather than failing the handshake, and a hostile ClientHello
+cannot take the image down: the callback is total, and every error degrades
+to "serve the default" rather than signalling out of a C frame mid-handshake.
+
+Operator note, the one that bites: contexts are **cached**, so a rotated SNI
+file needs `sni-clear-context-cache` before new handshakes serve the new
+bytes (established connections keep their own objects either way — the same
+story as `cert-rotation`, except the default certificate is re-read per
+handshake and needs no such call). Verified on the wire with real
+`openssl s_client` handshakes: the served certificate's fingerprint is
+compared against each fixture file, including case-insensitivity and the
+unknown-name-keeps-default cases.
+
+## HSTS: a knob, staged — not proven
+
+`:hsts-max-age` (with optional `:hsts-include-subdomains` and `:hsts-preload`)
+emits `Strict-Transport-Security`, per site because the preload list is
+per-domain. Nil max-age (the default) is off. Three gates, all of which must
+pass: the site enabled it, the request arrived over TLS (a header on a
+plaintext reply would be ignored by every UA and would teach operators their
+policy holds where it does not), and the request is not for the ACME
+challenge path — renewal machinery must see exactly the challenge bytes. The
+header therefore rides along on the https `www` → apex `301` (served over
+TLS, exactly where HSTS belongs) and is absent from the plain-http → https
+`301` and from every ACME answer. A `preload` flag that can never take
+effect is a config error at load: preload requires `includeSubDomains` and a
+year-long max-age, or the submission is rejected by the list.
+
+The staging matters more than the knob, so it is stated plainly: the value
+construction and the default-OFF rule are unit-tested, but HSTS emission
+over a real TLS connection and the libssl version floor are **not verified
+on the wire** — the wire tests were removed after `s_client` never completed
+a handshake in that environment, rather than left failing or relaxed until
+green. Do not enable `:hsts-max-age` or a min-version on a production site
+until the wire pass (in progress now) lands. OCSP stapling, meanwhile, is
+honestly absent rather than deferred: cl+ssl exposes no OCSP API at all, and
+`src/tls-policy.lisp` records the shape of the work (new CFFI bindings plus
+a responder fetch-and-cache loop) instead of faking a staple.
 
 ## Verifying it
 
@@ -173,3 +317,16 @@ security headers, the one-hop `301`, the `413` decided **before the handler
 runs** and answered without waiting for the body, the `default_server`
 fallback, that no config changes nothing, and that a `SIGHUP` reload changes
 what the *same* listener serves.
+
+```lisp
+;; static files: validators, ranges, traversal barrier, live wire
+(fiveam:run! :hunchen3-static)        ; 84 checks
+;; opt-in H3: knobs, Alt-Svc gating, loud-but-safe start
+;; (no client-side QUIC handshake — the suite says so)
+(fiveam:run! :hunchen3-h3-listener)   ; 30 checks
+;; SNI: per-host certificate selection, real openssl handshakes
+(fiveam:run! :hunchen3-sni)           ; 16 checks
+;; TLS policy: HSTS construction and gates, version constants
+;; (wire emission and version floor: a separate pass, in progress)
+(fiveam:run! :hunchen3-tls-policy)    ; 14 checks
+```

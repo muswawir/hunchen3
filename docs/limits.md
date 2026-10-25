@@ -81,13 +81,14 @@ All of it is environment, read once at boot by `limits-configure-from-env`:
 | `HUNCHEN3_LOOPBACK_EXEMPT` | on | exempt `127.0.0.0/8` and `::1` from the per-IP cap *and* the rate bucket |
 | `HUNCHEN3_FIRST_BYTE_TIMEOUT` | 10 | seconds a gated socket may stay silent |
 | `HUNCHEN3_HEAD_TIMEOUT` | 15 | seconds, wall clock, to finish the request head |
+| `HUNCHEN3_BODY_TIMEOUT` | 0 | seconds of *no progress* on a request body before a 408 (`0` = off) |
 | `HUNCHEN3_RATE_LIMIT` | 0 | admitted connections/second per peer (float allowed); `0` = off |
 | `HUNCHEN3_RATE_BURST` | 0 | bucket capacity per peer; `0` = off |
 
 `GET /hunchen3/status` reports the layer next to the PID:
 
 ```
-PID=1234 WORKERS=3 LIVE=5 SHED=12 GATE-TIMEOUTS=104 HEAD-TIMEOUTS=2 ARCH=X86-64 LISP=SBCL
+PID=1234 WORKERS=3 LIVE=5 SHED=12 GATE-TIMEOUTS=104 HEAD-TIMEOUTS=2 BODY-TIMEOUTS=0 ARCH=X86-64 LISP=SBCL
 ```
 
 `LIVE` counts admitted-and-not-yet-released sockets, `WORKERS` the threads
@@ -107,24 +108,26 @@ policy yet, on purpose.
 Honest list, so nobody removes the proxy and assumes nginx's other jobs come
 free:
 
-- **Bodies.** A client that sends a complete head and then dribbles a 100 MB
-  body holds a worker for as long as the body takes; there is no body
-  deadline and no body buffering to a temp file. `HEAD_TIMEOUT` stops the
-  head only. (nginx: `client_body_timeout`.)
-  A *ceiling* on the announced length exists, per site, in the edge config
+- **Bodies past the deadline.** A client that sends a complete head and then
+  stalls its body is cut with a `408` after `HUNCHEN3_BODY_TIMEOUT` seconds
+  of no progress (see above); a slow-but-moving upload survives. What is
+  still missing is body buffering to a temp file. A *ceiling* on the
+  announced length also exists, per site, in the edge config
   ([edge-config](edge-config.md)): an over-size `Content-Length` is refused
-  with a `413` in about a millisecond, without reading the body. An
-  under-ceiling body can still be dribbled — that is the remaining half of
-  `client_body_timeout`.
+  with a `413` in about a millisecond, without reading the body.
 - **Write deadlines.** A client that stops reading a large response keeps the
   worker until the kernel send buffer fills and the socket write timeout
   (20 s default) fires; per-stream budgets for HTTP/2 are not implemented.
 - **QUIC/HTTP/3.** The h3 acceptor binds its own UDP socket, so it is outside
   the TCP accept loop and outside these caps. A QUIC flood is not absorbed.
-- **TLS.** No termination, no SNI-based certificate choice beyond what the
-  acceptor already does, no OCSP stapling, no HSTS.
-- **Static files.** No `sendfile`, no range requests, no etag — every byte
-  goes through Lisp.
+- **TLS.** No termination here. SNI certificate choice is done
+  ([edge-config](edge-config.md#sni-several-certificates-one-port)); HSTS
+  and version/cipher knobs exist but their wire half is still being proven;
+  OCSP stapling is honestly absent (no OCSP API in cl+ssl).
+- **Static files.** Served per site with ETag, conditional GET and ranges
+  ([edge-config](edge-config.md#static-files-no-file-server-in-front)) —
+  but still no `sendfile`: every byte goes through Lisp, because the reply
+  path is buffered streams.
 - **Upstream proxying / load balancing.** There is nothing to proxy to.
 - **gzip/brotli**, access logs in nginx format,
   and fault isolation between virtual hosts.
@@ -184,10 +187,53 @@ Per-request accounting belongs in the request path (after the head parses,
 where the method and path are known), not at admit time, and is deliberately
 not attempted here.
 
-`tests/rate-test.lisp` (`:hunchen3-rate-limit`) pins the behaviour: burst N
-then 503 with the correct `Retry-After`, refill against a measured rate,
-peer independence, disabled-by-default, and a bounded table under 500
+`tests/rate-test.lisp` (`:hunchen3-rate-limit`, 61 checks) pins the behaviour:
+burst N then 503 with the correct `Retry-After`, refill against a measured
+rate, peer independence, disabled-by-default, and a bounded table under 500
 distinct peers.
+
+## Request-body progress deadline (`client_body_timeout`)
+
+The head deadline stops a trickler that never finishes its headers. A client
+that sends a complete head and then dribbles the body one byte at a time is
+the same attack one level down — and `SO_RCVTIMEO` cannot fix it for the
+same reason it cannot fix the head (it bounds one `recv`, so a dribble
+resets it forever). `HUNCHEN3_BODY_TIMEOUT` closes it with nginx
+`client_body_timeout` semantics: once the head is parsed, a request with a
+body gets that many seconds of **no progress** before the connection is cut
+with a `408` and hung up.
+
+Progress, not total time — that is the operator note that matters. Every
+body byte moves the deadline the full window out, so a large slow upload on
+a thin link survives as long as it keeps moving, while a stalled body is cut
+at the deadline. A body that arrives completely inside the window is never
+touched. Reply streams are never armed: the bound is taken only when a body
+is actually expected (`Content-Length` positive, or chunked), so an SSE
+reply with no request body can stream for minutes — a regression test pins
+exactly that.
+
+The kill reuses the machinery that already exists: the same single lock and
+the same single watchdog thread, no timer per connection. At the deadline
+the watchdog releases the slot, records the kill and shuts the read side of
+the socket (the write side stays open), which wakes the blocked worker; the
+body stream wrapper turns that wakeup into a `408` written the low-level
+way — like the body ceiling in the edge config, a refusal that waited for
+the body would not be a bound — and hangs up with `Connection: close`. A
+socket whose worker never comes back to read (a handler streaming SSE while
+a body sits unread) is closed outright by the same watchdog once a five
+second grace passes, so a kill never parks a connection. Progress notes are
+throttled to one lock acquisition per 4 KiB of body flow, so a fast upload
+is not serialised on the lock while a dribble is still cut within
+microseconds of its deadline.
+
+Off by default (`0` = disabled, the same convention as the caps), because
+an operator who never opts in gets byte-for-byte the old behaviour. Cuts
+are counted (`BODY-TIMEOUTS` on `/hunchen3/status`, `:body-timeouts` in
+`limits-stats`). `tests/body-deadline-test.lisp` (`:hunchen3-body-deadline`,
+57 checks) pins it live over loopback: a stalled body takes ~the window, a
+prompt one is instant, a slow-but-moving upload survives, and a stalled
+chunked body is cut the same way — with timing asserts kept directional so
+a loaded box cannot flake them.
 
 ## How this was measured (and how to re-measure)
 
