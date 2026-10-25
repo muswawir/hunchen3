@@ -43,6 +43,10 @@
                              (:file "quic-hshake")
                              (:file "qpack")
                              (:file "h3")
+                             ;; streaming h3 responses (same sink shape as
+                             ;; h2-stream, but emitting H3 frames; after h3
+                             ;; for its frame helpers and error condition)
+                             (:file "h3-stream")
                              (:file "udp-transport")
                              (:file "ws-transport")
                              (:file "http3")

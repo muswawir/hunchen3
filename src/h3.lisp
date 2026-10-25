@@ -169,10 +169,17 @@ client-initiated bidi streams; the server accepts them in order."))
     frames))
 
 (defun h3-handle-stream (conn stream-id)
+  "Serve one H3 stream through Hunchentoot, streaming the reply out.
+
+   The request side is still read whole (HEADERS + DATA into BODY); only
+   the RESPONSE streams, via DISPATCH-H3-STREAM-STREAMING: Hunchentoot
+   writes its normal HTTP/1.1 reply into an H3 sink, which emits HEADERS
+   at the blank line and DATA frames as bytes arrive. The old capture
+   path collected the whole reply before framing, so an SSE turn arrived
+   in one lump."
   (handler-case
       (let ((frames (h3-read-stream-frames (h3-conn-transport conn) stream-id))
-            (headers nil) (body (make-array 0 :element-type '(unsigned-byte 8)
-                                              :adjustable t :fill-pointer 0)))
+            (headers nil) (body (make-ub8 0)))
         (dolist (f frames)
           (case (car f)
             (#.+h3-frame-headers+
@@ -183,30 +190,8 @@ client-initiated bidi streams; the server accepts them in order."))
             (otherwise nil)))
         (unless headers
           (error 'h3-error :message "H3 stream without HEADERS"))
-        (let* ((raw (serve-headers-via-h1
-                     (h3-conn-acceptor conn) nil
-                     (h3-conn-remote conn) (h3-conn-local conn)
-                     headers body))
-               (sep (search #(13 10 13 10) raw))
-               (h1-head (subseq raw 0 sep))
-               (h1-body (subseq raw (+ sep 4))))
-          ;; Shared byte-level head parser (was: two CL-PPCRE passes
-          ;; recompiled per response here).
-          (multiple-value-bind (status head-alist)
-              (handler-case (parse-h1-head h1-head)
-                (frame-error ()
-                  (error 'h3-error :message "bad H1 status")))
-            (let ((resp-headers (cons (cons ":status" status)
-                                      head-alist)))
-              (transport-send
-               (h3-conn-transport conn) stream-id
-               (h3-encode-frame +h3-frame-headers+
-                                (qpack-encode-block resp-headers))
-               :end nil :direction :s2c)
-              (transport-send
-               (h3-conn-transport conn) stream-id
-               (h3-encode-frame +h3-frame-data+ h1-body)
-               :end t :direction :s2c)))))
+        (dispatch-h3-stream-streaming conn stream-id headers
+                                      (ub8-finish body)))
     (error (e)
       (ignore-errors
        (format *error-output* "hunchen3 h3 stream ~a: ~a~%" stream-id e)))))
