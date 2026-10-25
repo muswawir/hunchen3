@@ -57,7 +57,8 @@
     :proxy-read-timeout :backend-port :acme-root :https-only
     :ssl-certificate-file :ssl-privatekey-file :ssl-privatekey-password
     :static-root :static-enabled :static-cache-control
-    :h3-enabled :h3-port :h3-cert-file :h3-key-file)
+    :h3-enabled :h3-port :h3-cert-file :h3-key-file
+    :hsts-max-age :hsts-include-subdomains :hsts-preload)
   "Every key a site plist may carry. Anything else fails validation.")
 
 (defun edge-plist->site (plist)
@@ -85,6 +86,10 @@
       (error "site has no :hostname string"))
     (unless (or (null max-body) (and (integerp max-body) (not (minusp max-body))))
       (error "site ~a: :max-body-bytes must be a non-negative integer" host))
+    (let ((hsts-max-age (funcall get :hsts-max-age nil)))
+      (unless (or (null hsts-max-age)
+                  (and (integerp hsts-max-age) (not (minusp hsts-max-age))))
+        (error "site ~a: :hsts-max-age must be a non-negative integer or NIL (off)" host)))
     (unless (or (null static-root) (stringp static-root))
       (error "site ~a: :static-root must be a string or omitted" host))
     (unless (or (null static-cache) (stringp static-cache))
@@ -120,7 +125,10 @@
      :h3-enabled (funcall get :h3-enabled nil)
      :h3-port h3-port
      :h3-cert-file h3-cert
-     :h3-key-file h3-key)))
+     :h3-key-file h3-key
+     :hsts-max-age (funcall get :hsts-max-age nil)
+     :hsts-include-subdomains (funcall get :hsts-include-subdomains nil)
+     :hsts-preload (funcall get :hsts-preload nil))))
 
 (defun edge-sites-from-form (form)
   "FORM is the whole config file: a list of site plists. Returns a site list.

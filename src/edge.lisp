@@ -81,7 +81,13 @@
   (h3-enabled nil :type boolean)
   (h3-port nil :type (or null integer))
   (h3-cert-file nil :type (or null string))
-  (h3-key-file nil :type (or null string)))
+  (h3-key-file nil :type (or null string))
+  ;; HSTS (tls-policy.lisp): nil max-age means off, which is the
+  ;; default. Enabling is per-site because the preload list is
+  ;; per-domain; see SITE-HSTS-VALUE and REQUEST-HSTS-VALUE.
+  (hsts-max-age nil :type (or null integer))
+  (hsts-include-subdomains nil :type boolean)
+  (hsts-preload nil :type boolean))
 
 (defun normalize-host (host)
   "Downcase HOST and strip any :port suffix. Returns \"\" for nil.
@@ -264,6 +270,10 @@
                  (when (static-site-misconfigured-p site)
                    (push (format nil "site ~a enables static files with no :static-root" apex)
                          errors))
+                 ;; HSTS coherence (tls-policy.lisp): a preload flag that
+                 ;; can never take effect is a typo until proven otherwise.
+                 (dolist (msg (hsts-site-problems site apex))
+                   (push msg errors))
                  ;; HTTP/3 is default-OFF: ENABLED needs a PORT, a CERT
                  ;; and a KEY. Any of them without ENABLED is inert.
                  (dolist (msg (h3-site-problems site apex))

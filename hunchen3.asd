@@ -39,6 +39,10 @@
                              ;; server-side SNI (servername callback):
                              ;; several certificates on one port
                              (:file "sni")
+                             ;; TLS policy: HSTS + cipher/version knobs on the
+                             ;; shared cl+ssl context (before h2-acceptor and
+                             ;; server, which both build on it)
+                             (:file "tls-policy")
                              (:file "h2-acceptor")
                              (:file "cert-rotate")
                              (:file "qpack-table")

@@ -95,6 +95,23 @@
   (:documentation "The main standalone server acceptor combining socket handoff,
 chunk normalization, and HTTP/2."))
 
+(defclass hunchen3-tls-acceptor (h2-ssl-acceptor
+                                 hunchen3-server-acceptor
+                                 tls-policy-mixin)
+  ()
+  (:documentation "The TLS edge acceptor: the plain acceptor's dispatch
+   (virtual hosting, redirects, ACME, body ceiling, HSTS) over the h2
+   acceptor's guarded TLS path, plus the TLS-POLICY-MIXIN knobs (min/max
+   version, cipher lists) applied at START.
+
+   Method resolution is deliberate, not accidental: H2-SSL-ACCEPTOR's
+   PROCESS-CONNECTION :around runs outermost (guard-connection, TLS
+   wrap, ALPN), then HUNCHEN3-SERVER-ACCEPTOR's :around (the admission
+   slot), then the H1 loop — with the already-wrapped stream carried
+   in *PENDING-STREAM* so the handshake happens exactly once. The
+   ACCEPT loop is inherited from the plain acceptor, so gating,
+   admission caps and the drain behave identically on :443."))
+
 (defmethod hunchentoot:accept-connections ((acceptor hunchen3-server-acceptor))
   "Accept, gate, admit — in that order, and only then build a thread.
 
@@ -166,7 +183,9 @@ chunk normalization, and HTTP/2."))
    the client actually used: a plain-HTTP listener that answers `https://` sends
    the client to a port nothing is listening on (measured: an http request on a
    plain acceptor was answered with https://)."
-  (typep (hunchentoot:request-acceptor request) 'hunchentoot:ssl-acceptor))
+  ;; The TLS fact lives in tls-policy.lisp; this keeps its name and its
+  ;; redirect-scheme audience.
+  (request-secure-transport-p request))
 
 (defun http/1-p (request)
   "True for a request whose reply can be written to the connection stream
@@ -175,13 +194,19 @@ chunk normalization, and HTTP/2."))
   (let ((protocol (hunchentoot:server-protocol request)))
     (or (eq protocol :http/1.1) (eq protocol :http/1.0))))
 
-(defun edge-write-refusal (request status body server-header)
+(defun edge-write-refusal (request status body server-header &optional hsts-value)
   "Answer STATUS with BODY on the connection, then hang up.
 
    Deliberately low-level: SEND-RESPONSE drains the request body first (see the
    call site), which is exactly what an over-ceiling request must not cost us.
    *FINISH-PROCESSING-SOCKET* is what tells Hunchentoot not to reuse the
-   connection, so no drain happens on the way out either."
+   connection, so no drain happens on the way out either.
+
+   HSTS-VALUE (a REQUEST-HSTS-VALUE string, or NIL) is emitted as
+   Strict-Transport-Security when present: a 413 served over TLS is
+   still an HTTPS response, so the edge rule 'every HTTPS answer
+   carries HSTS except ACME' holds here too. NIL (plaintext, HSTS
+   off, ACME) writes the head exactly as before."
   ;; *HUNCHENTOOT-STREAM* is a BINARY stream (format and write-char raise a
   ;; type error on it, measured), so the head is built as text and encoded.
   (let* ((stream (and (boundp 'hunchentoot::*hunchentoot-stream*)
@@ -195,6 +220,8 @@ chunk normalization, and HTTP/2."))
                    (line "HTTP/1.1 ~d ~a" status (hunchentoot:reason-phrase status))
                    (line "Date: ~a" (hunchentoot::rfc-1123-date))
                    (when server-header (line "Server: ~a" server-header))
+                   (when hsts-value
+                     (line "Strict-Transport-Security: ~a" hsts-value))
                    (line "Content-Type: text/plain; charset=utf-8")
                    (line "Content-Length: ~d" (length body-octets))
                    (line "Connection: close")
@@ -255,6 +282,11 @@ chunk normalization, and HTTP/2."))
             (let ((alt (alt-svc-for-host sites host)))
               (when alt
                 (setf (hunchentoot:header-out "Alt-Svc") alt))))
+          ;; HSTS (tls-policy.lisp): secure transport only, never the ACME
+          ;; path. MAYBE-APPLY-HSTS decides; an https www -> apex 301 below
+          ;; therefore carries HSTS (served over TLS), while the plain-http
+          ;; -> https 301 never can (not TLS) and no ACME answer ever does.
+          (maybe-apply-hsts site request)
           (let ((target (apex-redirect-target sites host
                                               (hunchentoot:request-uri request)
                                               :https (edge-request-https-p request)))
@@ -309,7 +341,8 @@ chunk normalization, and HTTP/2."))
                (edge-write-refusal request
                                    hunchentoot:+http-request-entity-too-large+
                                    "Request entity too large"
-                                   (edge-site-server-header site))
+                                   (edge-site-server-header site)
+                                   (request-hsts-value site request))
                :served)
               ;; Static files (todo item 5): GET/HEAD under /static/ from
               ;; the site's docroot, but ONLY when the site opts in
