@@ -116,6 +116,14 @@
                    (typep body '(vector (unsigned-byte 8)))))
           (eq (hunchentoot:request-method request) :head)
           (not (<= 200 (hunchentoot:return-code hunchentoot:*reply*) 299))
+          ;; A partial body under a Content-Range is identity bytes with
+          ;; positions attached: compressing it while keeping the range
+          ;; headers corrupts it. Static 206s never reach here anyway (the
+          ;; :SERVED edge path bypasses this filter and streams NIL), but
+          ;; any future 206 with a materialised body must not be encoded.
+          (eql (hunchentoot:return-code hunchentoot:*reply*)
+               hunchentoot:+http-partial-content+)
+          (hunchentoot:header-out :content-range)
           (hunchentoot:header-out :content-encoding)
           (not (accept-gzip-p (hunchentoot:header-in* :accept-encoding request)))
           (not (gzip-type-eligible-p (hunchentoot:header-out :content-type))))

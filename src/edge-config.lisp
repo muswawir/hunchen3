@@ -49,7 +49,8 @@
 
 (defparameter *edge-site-keys*
   '(:hostname :apex :server-header :max-body-bytes :security-headers
-    :proxy-read-timeout :backend-port :acme-root :https-only)
+    :proxy-read-timeout :backend-port :acme-root :https-only
+    :static-root :static-enabled :static-cache-control)
   "Every key a site plist may carry. Anything else fails validation.")
 
 (defun edge-plist->site (plist)
@@ -64,11 +65,17 @@
                     key *edge-site-keys*))
   (let* ((get (lambda (k default) (let ((cell (member k plist))) (if cell (second cell) default))))
          (host (funcall get :hostname nil))
-         (max-body (funcall get :max-body-bytes nil)))
+         (max-body (funcall get :max-body-bytes nil))
+         (static-root (funcall get :static-root nil))
+         (static-cache (funcall get :static-cache-control nil)))
     (unless (and (stringp host) (plusp (length host)))
       (error "site has no :hostname string"))
     (unless (or (null max-body) (and (integerp max-body) (not (minusp max-body))))
       (error "site ~a: :max-body-bytes must be a non-negative integer" host))
+    (unless (or (null static-root) (stringp static-root))
+      (error "site ~a: :static-root must be a string or omitted" host))
+    (unless (or (null static-cache) (stringp static-cache))
+      (error "site ~a: :static-cache-control must be a string or omitted" host))
     (make-edge-site
      :hostname (funcall get :hostname "")
      :apex (funcall get :apex (funcall get :hostname ""))
@@ -78,7 +85,10 @@
      :proxy-read-timeout (or (funcall get :proxy-read-timeout nil) 300)
      :backend-port (funcall get :backend-port nil)
      :acme-root (funcall get :acme-root nil)
-     :https-only (funcall get :https-only nil))))
+     :https-only (funcall get :https-only nil)
+     :static-root static-root
+     :static-enabled (funcall get :static-enabled nil)
+     :static-cache-control static-cache)))
 
 (defun edge-sites-from-form (form)
   "FORM is the whole config file: a list of site plists. Returns a site list.

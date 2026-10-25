@@ -54,7 +54,14 @@
   (proxy-read-timeout 300 :type integer)
   (backend-port nil)
   (acme-root nil :type (or null string))
-  (https-only nil :type boolean))
+  (https-only nil :type boolean)
+  ;; Static files (static.lisp): default-OFF. Both knobs are needed —
+  ;; ENABLED without a ROOT serves nothing, and a ROOT without ENABLED
+  ;; is inert. CACHE-CONTROL is echoed verbatim when non-nil; no header
+  ;; is sent by default (no long max-age imposed on anyone).
+  (static-root nil :type (or null string))
+  (static-enabled nil :type boolean)
+  (static-cache-control nil :type (or null string)))
 
 (defun normalize-host (host)
   "Downcase HOST and strip any :port suffix. Returns \"\" for nil.
@@ -205,7 +212,14 @@
                          errors))
                  (when (zerop (length (edge-site-server-header site)))
                    (push (format nil "site ~a has an empty Server header" apex)
-                         errors)))))))
+                         errors))
+                 ;; Static files are default-OFF: ENABLED needs a ROOT.
+                 ;; A ROOT without ENABLED is inert, not an error.
+                 (when (and (edge-site-static-enabled site)
+                            (let ((root (edge-site-static-root site)))
+                              (or (null root) (zerop (length root))))
+                   (push (format nil "site ~a enables static files with no :static-root" apex)
+                         errors))))))))
     (nreverse errors)))
 
 (defparameter *acme-prefix* "/.well-known/acme-challenge/"

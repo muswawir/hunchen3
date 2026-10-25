@@ -18,5 +18,6 @@
                              (:file "upgrade-test")
                              (:file "edge-reload-test")
                              (:file "edge-apply-test")
+                             (:file "static-test")
                              (:file "compress-test")
                              (:file "h3-stream-test")))))
