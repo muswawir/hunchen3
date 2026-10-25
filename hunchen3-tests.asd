@@ -13,6 +13,7 @@
                              (:file "cert-rotate-test")
                              (:file "cert-stress-test")
                              (:file "limits-test")
+                             (:file "sni-test")
                              (:file "rate-test")
                              (:file "shutdown-test")
                              (:file "upgrade-test")
