@@ -61,7 +61,15 @@
   ;; is sent by default (no long max-age imposed on anyone).
   (static-root nil :type (or null string))
   (static-enabled nil :type boolean)
-  (static-cache-control nil :type (or null string)))
+  (static-cache-control nil :type (or null string))
+  ;; HTTP/3 over QUIC (http3.lisp): default-OFF. H3-ENABLED without a
+  ;; PORT, a CERT-FILE and a KEY-FILE is a config error (loud at load,
+  ;; loud again at listener start); any of them without ENABLED is
+  ;; inert. Files may be PEM or DER (the armor header is sniffed).
+  (h3-enabled nil :type boolean)
+  (h3-port nil :type (or null integer))
+  (h3-cert-file nil :type (or null string))
+  (h3-key-file nil :type (or null string)))
 
 (defun normalize-host (host)
   "Downcase HOST and strip any :port suffix. Returns \"\" for nil.
@@ -172,6 +180,21 @@
   (let ((site (find-edge-site sites host)))
     (when site (edge-site-security-headers site))))
 
+(defparameter *h3-alt-svc-ma* 86400
+  "Max-age (seconds) advertised with the Alt-Svc header: one day.
+   A client that saw H3 yesterday tries it again today; a client from
+   before the listener existed never saw the header at all.")
+
+(defun alt-svc-for-host (sites host)
+  "Alt-Svc value advertising HTTP/3 for HOST, or NIL when the site
+   serving HOST has HTTP/3 disabled. Pure config: the TLS-only and
+   never-on-ACME gating lives at the server seam (edge-apply-request),
+   where the request's scheme and path are known."
+  (let ((site (find-edge-site sites host)))
+    (when (and site (edge-site-h3-enabled site) (edge-site-h3-port site))
+      (format nil "h3=\":~a\"; ma=~a"
+              (edge-site-h3-port site) *h3-alt-svc-ma*))))
+
 (defun body-length-allowed-p (content-length max-bytes)
   "Pre-check the announced CONTENT-LENGTH against MAX-BYTES (2.3):
    answer 413 before any byte is read. A nil/unparseable length
@@ -215,12 +238,40 @@
                          errors))
                  ;; Static files are default-OFF: ENABLED needs a ROOT.
                  ;; A ROOT without ENABLED is inert, not an error.
-                 (when (and (edge-site-static-enabled site)
-                            (let ((root (edge-site-static-root site)))
-                              (or (null root) (zerop (length root))))
+                 (when (static-site-misconfigured-p site)
                    (push (format nil "site ~a enables static files with no :static-root" apex)
-                         errors))))))))
+                         errors))
+                 ;; HTTP/3 is default-OFF: ENABLED needs a PORT, a CERT
+                 ;; and a KEY. Any of them without ENABLED is inert.
+                 (dolist (msg (h3-site-problems site apex))
+                   (push msg errors)))))))
     (nreverse errors)))
+
+(defun static-site-misconfigured-p (site)
+  "True when SITE enables static files but names no root."
+  (and (edge-site-static-enabled site)
+       (let ((root (edge-site-static-root site)))
+         (or (null root) (zerop (length root))))))
+
+(defun h3-site-problems (site apex)
+  "Error strings for SITE's HTTP/3 knobs (empty = fine). Split out so
+   the validator stays flat: deeply nested WHENs kept mis-nesting here."
+  (when (edge-site-h3-enabled site)
+    (let ((port (edge-site-h3-port site))
+          (cert (edge-site-h3-cert-file site))
+          (key (edge-site-h3-key-file site))
+          (problems nil))
+      (unless (and (integerp port) (<= 1 port 65535))
+        (push (format nil "site ~a enables HTTP/3 with no valid :h3-port (1-65535)"
+                      apex)
+              problems))
+      (when (or (null cert) (zerop (length cert)))
+        (push (format nil "site ~a enables HTTP/3 with no :h3-cert-file" apex)
+              problems))
+      (when (or (null key) (zerop (length key)))
+        (push (format nil "site ~a enables HTTP/3 with no :h3-key-file" apex)
+              problems))
+      (nreverse problems))))
 
 (defparameter *acme-prefix* "/.well-known/acme-challenge/"
   "Where ACME http-01 tokens are looked for. Matched before any redirect:

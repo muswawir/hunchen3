@@ -50,7 +50,8 @@
 (defparameter *edge-site-keys*
   '(:hostname :apex :server-header :max-body-bytes :security-headers
     :proxy-read-timeout :backend-port :acme-root :https-only
-    :static-root :static-enabled :static-cache-control)
+    :static-root :static-enabled :static-cache-control
+    :h3-enabled :h3-port :h3-cert-file :h3-key-file)
   "Every key a site plist may carry. Anything else fails validation.")
 
 (defun edge-plist->site (plist)
@@ -67,7 +68,10 @@
          (host (funcall get :hostname nil))
          (max-body (funcall get :max-body-bytes nil))
          (static-root (funcall get :static-root nil))
-         (static-cache (funcall get :static-cache-control nil)))
+         (static-cache (funcall get :static-cache-control nil))
+         (h3-port (funcall get :h3-port nil))
+         (h3-cert (funcall get :h3-cert-file nil))
+         (h3-key (funcall get :h3-key-file nil)))
     (unless (and (stringp host) (plusp (length host)))
       (error "site has no :hostname string"))
     (unless (or (null max-body) (and (integerp max-body) (not (minusp max-body))))
@@ -76,6 +80,12 @@
       (error "site ~a: :static-root must be a string or omitted" host))
     (unless (or (null static-cache) (stringp static-cache))
       (error "site ~a: :static-cache-control must be a string or omitted" host))
+    (unless (or (null h3-port) (integerp h3-port))
+      (error "site ~a: :h3-port must be an integer or omitted" host))
+    (unless (or (null h3-cert) (stringp h3-cert))
+      (error "site ~a: :h3-cert-file must be a string or omitted" host))
+    (unless (or (null h3-key) (stringp h3-key))
+      (error "site ~a: :h3-key-file must be a string or omitted" host))
     (make-edge-site
      :hostname (funcall get :hostname "")
      :apex (funcall get :apex (funcall get :hostname ""))
@@ -88,7 +98,11 @@
      :https-only (funcall get :https-only nil)
      :static-root static-root
      :static-enabled (funcall get :static-enabled nil)
-     :static-cache-control static-cache)))
+     :static-cache-control static-cache
+     :h3-enabled (funcall get :h3-enabled nil)
+     :h3-port h3-port
+     :h3-cert-file h3-cert
+     :h3-key-file h3-key)))
 
 (defun edge-sites-from-form (form)
   "FORM is the whole config file: a list of site plists. Returns a site list.

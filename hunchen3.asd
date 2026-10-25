@@ -11,6 +11,7 @@
                #:chunga
                #:cl-ppcre
                #:trivial-gray-streams
+               #:cl-base64
                #:ironclad
                #:usocket
                #:salza2)

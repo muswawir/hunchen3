@@ -66,6 +66,10 @@
    #:edge-site-proxy-read-timeout #:edge-site-backend-port
    #:edge-site-acme-root #:acme-request-token
    #:edge-site-https-only #:alpn-supported-p #:make-tls-server-stream
+   #:edge-site-h3-enabled #:edge-site-h3-port
+   #:edge-site-h3-cert-file #:edge-site-h3-key-file
+   #:alt-svc-for-host #:*h3-alt-svc-ma*
+   #:edge-h3-start #:edge-h3-stop #:*edge-h3-listeners*
    #:edge-site-static-root #:edge-site-static-enabled
    #:edge-site-static-cache-control
    ;; static files from disk (etag, ranges, conditional GET)
@@ -99,6 +103,7 @@
    #:qpack-process-encoder-stream
    ;; QUIC packet protection (RFC 9001; ironclad, vector-verified)
    #:run-quic-vector-tests
+   #:read-der-or-pem-file #:pem-bytes-to-der
    #:quic-build-initial #:quic-unprotect-initial
    #:tls-error
    #:quic-client-initial-keys #:quic-server-initial-keys

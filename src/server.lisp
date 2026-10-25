@@ -244,6 +244,17 @@ chunk normalization, and HTTP/2."))
                 (edge-site-server-header site))
           (dolist (h (edge-site-security-headers site))
             (setf (hunchentoot:header-out (car h)) (cdr h)))
+          ;; Alt-Svc (RFC 9110 §10.2.1): only over TLS, only for the host
+          ;; whose site enabled H3, never on the ACME challenge path. A
+          ;; plaintext advertisement is useless (same reasoning as HSTS:
+          ;; the challenge that renews the certificate is plain HTTP),
+          ;; and the challenge path must stay exactly the token bytes.
+          (when (and (edge-request-https-p request)
+                     (null (acme-request-token
+                            (hunchentoot:script-name request))))
+            (let ((alt (alt-svc-for-host sites host)))
+              (when alt
+                (setf (hunchentoot:header-out "Alt-Svc") alt))))
           (let ((target (apex-redirect-target sites host
                                               (hunchentoot:request-uri request)
                                               :https (edge-request-https-p request)))
@@ -315,6 +326,158 @@ chunk normalization, and HTTP/2."))
                      (values :served body)
                      (values :pass nil))))
               (t (values :pass nil))))))))
+
+;;; ---------------------------------------------------------------------------
+;;; Edge HTTP/3: opt-in UDP/QUIC listeners (todo item 5)
+;;;
+;;; H3 is OFF by default: no enabled site means no Alt-Svc, no UDP bind,
+;;; no thread — byte-for-byte the old behaviour. A site opts in with
+;;; :h3-enabled plus :h3-port/:h3-cert-file/:h3-key-file (edge.lisp).
+;;;
+;;; Two properties, both deliberate:
+;;;   LOUD FAILURE   a missing cert/key or an occupied UDP port signals a
+;;;                  clear error out of EDGE-H3-START (and eagerly parses
+;;;                  both files, so garbage fails at start, not on the
+;;;                  first handshake). The h1/h2 edge is untouched: the
+;;;                  start/stop hooks below swallow H3 errors after logging
+;;;                  them, so H3 misconfiguration may never take the box
+;;;                  down. A caller that needs the error (a test, an
+;;;                  operator script) calls EDGE-H3-START directly.
+;;;   SAME PIPELINE  each listener is served by SERVE-H3-QUIC through the
+;;;                  running acceptor's Hunchentoot pipeline
+;;;                  (dispatch-h3-stream-streaming), so an H3 request runs
+;;;                  the same handlers — and the same edge-apply-request —
+;;;                  as h1/h2.
+
+(defvar *edge-h3-listeners* nil
+  "Active edge H3 listeners: list of (port listener serve-thread).
+   Empty when no site enabled H3, which is the default.")
+
+(defun edge-h3-active-ports ()
+  "UDP ports with a live edge H3 listener."
+  (mapcar #'first *edge-h3-listeners*))
+
+(defun edge-site-h3-backend (site &key (host "0.0.0.0"))
+  "Backend plist for SITE's H3 listener (see quic-backend-listener).
+   Signals a clear error when the files are missing or unparseable —
+   eagerly, so a bad path fails at start, not on the first handshake."
+  (let ((port (edge-site-h3-port site))
+        (cert (edge-site-h3-cert-file site))
+        (key (edge-site-h3-key-file site)))
+    (unless (and (integerp port) (<= 1 port 65535))
+      (error "edge H3 for ~a: bad :h3-port ~s (need 1-65535)"
+             (edge-site-hostname site) port))
+    (unless (and cert (probe-file cert))
+      (error "edge H3 for ~a: cert file not found: ~a"
+             (edge-site-hostname site) cert))
+    (unless (and key (probe-file key))
+      (error "edge H3 for ~a: key file not found: ~a"
+             (edge-site-hostname site) key))
+    ;; Parse both NOW: a garbage file must fail at start, not when the
+    ;; first client arrives (quic-backend-listener would signal there).
+    (handler-case
+        (progn (load-rsa-private-key key)
+               ;; Reading is not parsing: READ-DER-OR-PEM-FILE returns the
+               ;; bytes of any file at all (tests/fixtures/garbage.pem
+               ;; included) without complaint. CERT-SPKI-RSA actually parses
+               ;; it, so a certificate the listener cannot use fails HERE, at
+               ;; start, rather than on the first client handshake.
+               (cert-spki-rsa (read-der-or-pem-file cert)))
+      (error (e)
+        (error "edge H3 for ~a: cannot read cert/key (~a, ~a): ~a"
+               (edge-site-hostname site) cert key e)))
+    (list :rsa-key-path key :cert-path cert :host host :port port)))
+
+(defun %edge-h3-serve-thread (acceptor listener port)
+  "SERVE-H3-QUIC with the two obligations of a background serve thread:
+   a closed listener is a CLEAN exit, and nothing else escapes.
+
+   Both matter. QUIC-LISTENER-CLOSE makes the blocked QUIC-ACCEPT signal
+   QUIC-CONN-ERROR (\"listener closed\") — that is how a stopped listener is
+   supposed to end, not a fault. And an unhandled condition in a serve
+   thread terminates the image under --disable-debugger: measured, a plain
+   (serve-h3-quic …) thread turned EDGE-H3-STOP into a dead process. H3 is
+   an optional feature; its teardown, or a hostile H3 client, may never
+   take the h1/h2 edge down with it."
+  (handler-case
+      (serve-h3-quic acceptor listener)
+    (quic-conn-error (e)
+      (format *error-output* "~&[edge-h3] port ~a serve loop ended: ~a~%"
+              port e))
+    (error (e)
+      (format *error-output*
+              "~&[edge-h3] port ~a serve loop failed (edge unaffected): ~a~%"
+              port e)))
+  nil)
+
+(defun edge-h3-start (&key (sites *edge-sites*) (acceptor *server-acceptor*)
+                        (host "0.0.0.0"))
+  "Start a UDP/QUIC listener for every H3-enabled site in SITES, served
+   through ACCEPTOR's Hunchentoot pipeline. Returns the listener records.
+   No enabled site: returns NIL having done nothing (no bind, no thread).
+   Signals a clear error on the first failure AFTER closing anything this
+   call already started, so there is never a half-started set. The h1/h2
+   edge is not touched either way — callers that must keep serving wrap
+   this in HANDLER-CASE (the acceptor start hook below does)."
+  (let ((enabled (remove-if-not #'edge-site-h3-enabled sites)))
+    (when (null enabled)
+      (return-from edge-h3-start nil))
+    ;; One UDP port serves one certificate: two sites claiming one port is
+    ;; a config error, reported here rather than as a confusing bind clash.
+    (let ((ports (mapcar #'edge-site-h3-port enabled)))
+      (dolist (site enabled)
+        (when (> (count (edge-site-h3-port site) ports) 1)
+          (error "edge H3: UDP port ~a claimed by more than one site (~{~a~^, ~}); one port serves one certificate"
+                 (edge-site-h3-port site)
+                 (mapcar #'edge-site-hostname enabled)))))
+    (let ((started nil))
+      (handler-case
+          (dolist (site enabled)
+            (let ((port (edge-site-h3-port site)))
+              (unless (assoc port *edge-h3-listeners*)
+                (let* ((backend (edge-site-h3-backend site :host host))
+                       (listener (quic-backend-listener backend))
+                       (thread (bt:make-thread
+                                (lambda ()
+                                  (%edge-h3-serve-thread acceptor listener port))
+                                :name "hunchen3/edge-h3-serve")))
+                  (push (list port listener thread) *edge-h3-listeners*)
+                  (push (list port listener thread) started)
+                  (format *error-output*
+                          "~&[edge-h3] listening UDP ~a:~a for ~a~%"
+                          host port (edge-site-hostname site))))))
+        (error (e)
+          ;; No half-started set: close what THIS call opened, then report.
+          ;; (Ports already live before this call are left alone.)
+          (dolist (rec started)
+            (ignore-errors (quic-listener-close (second rec))))
+          (setf *edge-h3-listeners*
+                (set-difference *edge-h3-listeners* started :test #'equal))
+          (error e)))
+      *edge-h3-listeners*)))
+
+(defun edge-h3-stop ()
+  "Close every edge H3 listener and forget it. The serve threads exit on
+   their own: QUIC-LISTENER-CLOSE makes the blocked QUIC-ACCEPT signal,
+   which ends SERVE-H3-QUIC. Returns the number of listeners closed."
+  (let ((n 0))
+    (dolist (rec *edge-h3-listeners*)
+      (ignore-errors (quic-listener-close (second rec)))
+      (incf n))
+    (setf *edge-h3-listeners* nil)
+    n))
+
+(defmethod hunchentoot:start :after ((acceptor hunchen3-server-acceptor))
+  "Bring up the opt-in H3 listeners after the TCP port is bound. A bad
+   H3 config is LOUD (logged) but never prevents the h1/h2 edge from
+   serving — the failure is contained here, not in the accept loop."
+  (handler-case (edge-h3-start :acceptor acceptor)
+    (error (e)
+      (format *error-output* "~&[edge-h3] not started (h1/h2 unaffected): ~a~%" e))))
+
+(defmethod hunchentoot:stop :before ((acceptor hunchen3-server-acceptor) &key soft)
+  (declare (ignore soft))
+  (ignore-errors (edge-h3-stop)))
 
 (defmethod hunchentoot:process-request :around ((request hunchentoot:request))
   "The request head has been parsed, so the head deadline has done its job.

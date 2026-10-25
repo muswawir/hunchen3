@@ -116,10 +116,39 @@
     (tls-fail "DER: expected SEQUENCE, got ~a" (if (consp node) (car node) node)))
   (cadr node))
 
+(defun pem-bytes-to-der (bytes)
+  "Strip PEM armor from BYTES, returning the DER octets.
+   Returns NIL when BYTES are not PEM (no armor header), so callers
+   can accept either encoding: DER passes through untouched."
+  (when (and (>= (length bytes) 10)
+             (equalp (subseq bytes 0 10)
+                     (map '(simple-array (unsigned-byte 8) (*))
+                           #'char-code "-----BEGIN")))
+    (let ((text (map 'string #'code-char bytes)))
+      (let* ((head-end (position #\Newline text))
+             (foot-start (search "-----END" text)))
+        (unless (and head-end foot-start (< head-end foot-start))
+          (tls-fail "PEM: malformed armor"))
+        (let ((body (remove-if-not
+                       (lambda (ch)
+                         (or (alphanumericp ch)
+                             (char= ch #\+) (char= ch #\/) (char= ch #\=)))
+                       (subseq text (1+ head-end) foot-start))))
+          (handler-case (cl-base64:base64-string-to-usb8-array body)
+            (error () (tls-fail "PEM: bad base64 armor"))))))))
+
+(defun read-der-or-pem-file (path)
+  "Read PATH as DER bytes, transparently stripping PEM armor.
+   The QUIC backend takes DER, but operators keep PEM (letsencrypt,
+   cl+ssl); sniffing the armor header accepts both spellings."
+  (let ((bytes (read-der-file path)))
+    (or (pem-bytes-to-der bytes) bytes)))
+
 (defun load-rsa-private-key (der-path)
-  "Load an RSA private key from DER. Accepts PKCS#1 (9 INTEGERs)
-   and PKCS#8 (version, algorithm, OCTET STRING wrapping PKCS#1)."
-  (let* ((bytes (read-der-file der-path))
+  "Load an RSA private key from DER (or PEM: armor is stripped).
+   Accepts PKCS#1 (9 INTEGERs) and PKCS#8 (version, algorithm,
+   OCTET STRING wrapping PKCS#1)."
+  (let* ((bytes (read-der-or-pem-file der-path))
          (children (der-seq (der-parse bytes))))
     (when (and (= (length children) 3)
                (eq (car (first children)) :int)
