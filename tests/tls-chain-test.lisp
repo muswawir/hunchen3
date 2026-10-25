@@ -97,6 +97,11 @@
          (let* ((port (%chain-free-port))
                 (acceptor (make-instance 'h2-ssl-acceptor
                                          :port port :address "127.0.0.1"
+                                         ;; s_client hangs up right after -showcerts;
+                                         ;; the server's "unexpected eof" warning is
+                                         ;; true and irrelevant here, and this suite
+                                         ;; is part of a run that must stay quiet.
+                                         :message-log-destination nil
                                          :ssl-certificate-file (getf f :chain)
                                          :ssl-privatekey-file (getf f :key))))
            (hunchentoot:start acceptor)

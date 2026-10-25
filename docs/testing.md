@@ -9,9 +9,14 @@
 All suites, current counts: `:hunchen3-quic-routing` (4),
 `:hunchen3-chunked` (28), `:hunchen3-edge` (39),
 `:hunchen3-ws` (130), `:hunchen3-cert-rotate` (64),
-`:hunchen3-limits` (49), `:hunchen3-shutdown` (29),
+`:hunchen3-rate-limit` (61), `:hunchen3-limits` (49),
+`:hunchen3-static` (84), `:hunchen3-body-deadline` (57),
+`:hunchen3-h3-listener` (30), `:hunchen3-sni` (16),
+`:hunchen3-tls-policy` (14), `:hunchen3-tls-wire` (13),
+`:hunchen3-tls-chain` (3), `:hunchen3-shutdown` (29),
 `:hunchen3-upgrade` (47), `:hunchen3-edge-reload` (37),
-`:hunchen3-edge-apply` (23) — 432 checks, all green in one process,
+`:hunchen3-edge-apply` (28), `:hunchen3-compress` (28),
+`:hunchen3-h3-stream` (15) — 776 checks, all green in one process,
 in that order, zero cross-suite noise (no leaked threads, no stray
 `*error-output*` chatter: teardown is orderly everywhere, see
 [ws-transport](ws-transport.md)).
@@ -170,6 +175,26 @@ request/response pair:
 Tune it with `*chat-clients*`, `*chat-msgs-per-client*`,
 `*chat-msg-interval*` (base payload size), and
 `*chat-watchdog-secs*`.
+
+## The served chain (`tests/tls-chain-test.lisp`)
+
+`:hunchen3-tls-chain` exists because a green suite can still ship a
+certificate no client trusts. On the box that had run nginx, the edge served
+`fullchain.pem` as a lone leaf — `0 s:CN = deepreed.com` and no `1 s:` line —
+and every real client answered alert 48 (unknown ca), while nginx had served
+the chain from that same file. The cause is in cl+ssl, not in the file:
+`MAKE-SSL-SERVER-STREAM` installs the leaf per SSL object and takes no chain
+argument, so the intermediates were never loaded. The SNI path builds its own
+context with `SSL_CTX_use_certificate_chain_file` and was therefore fine,
+which is why per-name handshakes looked right and the default one did not.
+
+The suite builds a real root → intermediate → leaf chain with openssl (no
+network, extension files written from Lisp) and pins the two properties a
+client depends on: all three certificates appear in `s_client -showcerts`,
+and a client that trusts **only the root** reports
+`Verify return code: 0 (ok)`. A control run in the same shape — the leaf file
+instead of the fullchain — yields exactly one certificate, which is what
+makes the assertion meaningful rather than decorative.
 
 ## Cert-rotation stress (`tests/cert-stress-test.lisp`)
 

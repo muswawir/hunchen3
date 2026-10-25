@@ -277,6 +277,35 @@ handshake and needs no such call). Verified on the wire with real
 compared against each fixture file, including case-insensitivity and the
 unknown-name-keeps-default cases.
 
+## The certificate file is a chain, not a leaf
+
+`SSL_CTX_use_certificate_chain_file` is the only OpenSSL entry point that
+loads intermediates, and cl+ssl calls it *nowhere* on the server path:
+`MAKE-SSL-SERVER-STREAM` installs the leaf per connection
+(`SSL_use_certificate_file`) and takes no chain argument at all. The default
+acceptor therefore makes that call itself, on the global context the
+handshake binds — the same call the SNI path already made on its per-hostname
+contexts, which is why a per-name handshake looked right while the default
+one did not.
+
+Measured on the box that had run nginx: `fullchain.pem` held four
+certificates, the wire showed one (`0 s:CN = deepreed.com`, no `1 s:` line),
+and every client rejected the handshake with alert 48 / "unable to get local
+issuer certificate" — while nginx had served the chain from that same file.
+After the fix the same file yields `0 s:`/`1 s:`/`2 s:` and
+`Verify return code: 0 (ok)`. `tests/tls-chain-test.lisp` builds a root →
+intermediate → leaf chain with openssl and pins both halves: three
+certificates on the wire, and a client that trusts only the root verifies.
+
+Two consequences for operators. Put the intermediates **in the file** you
+point `:ssl-certificate-file` at, leaf first; there is no second knob for
+"chain file", and a leaf-only file is a valid configuration that serves a
+valid-but-unverifiable certificate. And a renewal that rewrites the file in
+place is picked up without a restart: the chain is re-checked by mtime on
+each handshake, and `SSL_CTX_use_certificate_chain_file` *replaces* the
+previous chain rather than appending to it (measured on one process — chain,
+then leaf-only, then chain again, gives 3, 1, 3 certificates on the wire).
+
 ## HSTS: verified on the wire
 
 `:hsts-max-age` (with optional `:hsts-include-subdomains` and `:hsts-preload`)
