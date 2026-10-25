@@ -234,6 +234,10 @@ forward).
   step that keeps a bad image from reaching the symlink.
 - `HUNCHEN3_KEEP_RELEASES`: images kept in **total**, the live one included
   (default: `2` — live + its predecessor; floor of 2 while a predecessor exists).
+- `HUNCHEN3_IMAGE_GLOB`: which files in `releases/` count as images (default
+  `hunchen3-server-*`). A host that embeds the edge names its images after
+  itself — deepreed ships `deepreed-server-*` — and without this the live image
+  is found but the predecessor is not, so `--previous` has nothing to redeploy.
 
 ---
 
