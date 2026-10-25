@@ -66,6 +66,13 @@
    #:edge-site-proxy-read-timeout #:edge-site-backend-port
    #:edge-site-acme-root #:acme-request-token
    #:edge-site-https-only #:alpn-supported-p #:make-tls-server-stream
+   #:edge-site-static-root #:edge-site-static-enabled
+   #:edge-site-static-cache-control
+   ;; static files from disk (etag, ranges, conditional GET)
+   #:static-apply-request #:static-resolve-path #:static-parse-range
+   #:static-content-type #:static-etag #:parse-http-date
+   #:if-none-match-matches-p #:static-site-configured-p
+   #:*static-chunk-bytes* #:*static-url-prefix*
    #:normalize-host #:find-edge-site #:canonical-host-p
    #:apex-redirect-target #:site-max-body-for-host
    #:server-header-for-host #:security-headers-for-host

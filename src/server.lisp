@@ -300,6 +300,20 @@ chunk normalization, and HTTP/2."))
                                    "Request entity too large"
                                    (edge-site-server-header site))
                :served)
+              ;; Static files (todo item 5): GET/HEAD under /static/ from
+              ;; the site's docroot, but ONLY when the site opts in
+              ;; (:static-enabled T plus :static-root) — and only AFTER the
+              ;; redirects and the body ceiling above, so a www or plain-http
+              ;; static URL still canonicalises first. Disabled, wrong
+              ;; method, wrong prefix, missing file or directory all fall
+              ;; through to dispatch exactly as before — enabling nothing
+              ;; changes nothing. Traversal and symlink escapes are 403.
+              ((static-site-configured-p site)
+               (multiple-value-bind (verdict body)
+                   (static-apply-request site request)
+                 (if (eq verdict :served)
+                     (values :served body)
+                     (values :pass nil))))
               (t (values :pass nil))))))))
 
 (defmethod hunchentoot:process-request :around ((request hunchentoot:request))

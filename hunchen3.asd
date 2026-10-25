@@ -29,6 +29,8 @@
                              (:file "edge")
                              ;; live edge config: validate-then-swap on SIGHUP
                              (:file "edge-config")
+                             ;; static files from disk (etag/range/conditional)
+                             (:file "static")
                              (:file "h2c-upgrade")
                              ;; server-side ALPN (SSL_CTX_set_alpn_select_cb):
                              ;; without it no browser will speak h2 over TLS
