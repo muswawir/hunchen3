@@ -18,7 +18,9 @@
 ;;;     the previous release and the script exits 1 (it must not leave `current`
 ;;;     pointing at an image that does not serve);
 ;;;   * the pre-flight runs on its own port, not the live one;
-;;;   * releases are pruned to HUNCHEN3_KEEP_RELEASES.
+;;;   * exactly two images are kept — the live one and the one it replaced — and
+;;;     the predecessor survives pruning even though it is the older file;
+;;;   * --previous redeploys that predecessor (the downgrade path).
 (in-package #:hunchen3)
 
 (fiveam:def-suite :hunchen3-upgrade
@@ -210,6 +212,24 @@ h.HTTPServer((\"127.0.0.1\",int(sys.argv[1])),H).serve_forever()"))
                    preflight keep
                    (%script-path) image)))
 
+(defun %run-script (dir &rest args)
+  "Run the real script in DIR with the fixture's environment, ARGS verbatim
+   (--list, --previous, a path). Used where the argument is not an image."
+  (%sh (format nil "cd '~a' && env PATH='~a/stub:'\"$PATH\" ~
+                     HUNCHEN3_DEPLOY_DIR='~a' ~
+                     HUNCHEN3_HEALTH_URL='http://127.0.0.1:~a/hunchen3/status' ~
+                     HUNCHEN3_HEALTH_TIMEOUT='5' ~
+                     bash '~a' ~{~a~^ ~} 2>&1"
+                   dir dir dir *live-health-port* (%script-path) args)))
+
+(defun %sha (path)
+  "Just the digest: `sha256sum` prints the path too, and two identical images
+   at different paths are the same image."
+  (string-trim '(#\Space #\Newline)
+               (uiop:run-program (list "bash" "-c"
+                                       (format nil "sha256sum '~a' | cut -d' ' -f1" path))
+                                 :output '(:string :stripped t))))
+
 (defun %current-target (dir)
   (string-trim '(#\Space #\Newline)
                (multiple-value-bind (out code)
@@ -297,14 +317,71 @@ h.HTTPServer((\"127.0.0.1\",int(sys.argv[1])),H).serve_forever()"))
         (setf *live-health-state* "ok")))))
 
 (fiveam:test upgrade-prunes-old-releases
-  "Releases do not accumulate forever."
+  "Releases do not accumulate: two images survive, everything older is gone."
   (%with-deploy-fixture (dir)
     (%install-previous-release dir :count 4)
     (let ((image (%image-that-serves dir)))
-      (multiple-value-bind (out code) (%upgrade dir image :keep 2)
+      (multiple-value-bind (out code) (%upgrade dir image)
         (fiveam:is (= 0 code) out)
         (multiple-value-bind (listing listing-code)
             (%sh (format nil "ls -1 '~a/releases' | wc -l" dir))
           (fiveam:is (= 0 listing-code))
-          (fiveam:is (<= (parse-integer listing :junk-allowed t) 2)
-                     "only HUNCHEN3_KEEP_RELEASES releases are kept"))))))
+          (fiveam:is (= 2 (parse-integer listing :junk-allowed t))
+                     "exactly the live image and its predecessor"))
+        (fiveam:is (probe-file (format nil "~a/releases/hunchen3-server-20200103_000003" dir))
+                   "and it is the predecessor that survives, not just any survivor")
+        (fiveam:is (search "Pruned:" out) "what was deleted is named")))))
+
+(fiveam:test upgrade-keeps-two-even-when-asked-for-one
+  "Asking for fewer than two must not delete the image a rollback needs."
+  (%with-deploy-fixture (dir)
+    (%install-previous-release dir :count 3)
+    (let ((image (%image-that-serves dir)))
+      (multiple-value-bind (out code) (%upgrade dir image :keep 1)
+        (fiveam:is (= 0 code) out)
+        (multiple-value-bind (listing listing-code)
+            (%sh (format nil "ls -1 '~a/releases' | wc -l" dir))
+          (fiveam:is (= 0 listing-code))
+          (fiveam:is (= 2 (parse-integer listing :junk-allowed t))
+                     "2 is the floor: live + rollback target"))
+        (let ((current (%current-target dir)))
+          (fiveam:is (plusp (length current)))
+          (fiveam:is (probe-file current) "the live image is on disk"))))))
+
+(fiveam:test upgrade-previous-redeploys-the-kept-release
+  "Downgrade is a first-class operation: --previous pre-flights and gates the
+   predecessor exactly like any other deploy."
+  (%with-deploy-fixture (dir)
+    (let* ((serving (%image-that-serves dir))
+           (old (format nil "~a/releases/hunchen3-server-20200101_000001" dir)))
+      ;; Seed a SERVING predecessor: --previous pre-flights what it finds. It is
+      ;; a DIFFERENT build (one trailing comment) from the image we deploy, so
+      ;; "back on the predecessor" is distinguishable from "still on the new one".
+      (%sh (format nil "cp '~a' '~a' && printf '# predecessor build\\n' >> '~a' && chmod +x '~a'"
+                   serving old old old))
+      (uiop:run-program (list "ln" "-sfn" old (format nil "~a/current" dir)))
+      (let ((old-sha (%sha old)))
+        (multiple-value-bind (out code) (%upgrade dir serving)
+          (fiveam:is (= 0 code) out))
+        (let ((new-sha (%sha (%current-target dir))))
+          (multiple-value-bind (out code) (%run-script dir "--previous")
+            (declare (ignorable out))
+            (fiveam:is (= 0 code) (format nil "downgrade failed; output:~%~a" out))
+            (fiveam:is (search "Downgrading to the kept predecessor" out))
+            (fiveam:is (search "Health gate passed" out))
+            (fiveam:is (string= old-sha (%sha (%current-target dir)))
+                       "current serves the predecessor's image again")
+            (fiveam:is (not (string= new-sha (%sha (%current-target dir)))))))))))
+
+(fiveam:test upgrade-list-reports-live-and-predecessor
+  "--list answers the only two questions before a downgrade."
+  (%with-deploy-fixture (dir)
+    (%install-previous-release dir :count 2)
+    (let ((image (%image-that-serves dir)))
+      (multiple-value-bind (out code) (%upgrade dir image)
+        (fiveam:is (= 0 code) out))
+      (multiple-value-bind (out code) (%run-script dir "--list")
+        (fiveam:is (= 0 code) out)
+        (fiveam:is (search "live:        /" out) "the live release, by path")
+        (fiveam:is (search "predecessor: /" out) "and the one kept for a downgrade")
+        (fiveam:is (search "releases/hunchen3-server-" out))))))

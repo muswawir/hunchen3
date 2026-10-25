@@ -4,7 +4,9 @@
 # the live service.
 #
 # Usage:
-#   hunchen3-upgrade <path-to-new-image>
+#   hunchen3-upgrade <path-to-image>     deploy it — a newer OR an older image
+#   hunchen3-upgrade --previous          redeploy the kept predecessor (downgrade)
+#   hunchen3-upgrade --list              what is live, and what is kept
 #
 # What it does, in this order, and why:
 #
@@ -32,25 +34,15 @@
 #   HUNCHEN3_HEALTH_TIMEOUT  seconds to wait for health   (default 20)
 #   HUNCHEN3_PREFLIGHT_PORT  port for the trial run       (default: a free one)
 #   HUNCHEN3_PREFLIGHT=0     skip step 2                  (not recommended)
-#   HUNCHEN3_KEEP_RELEASES   how many old releases to keep (default 5)
+#   HUNCHEN3_KEEP_RELEASES   images kept in TOTAL, live one included (default 2):
+#                            the image that is serving and the one it replaced.
+#                            Everything older is deleted after a good deploy.
 
 set -euo pipefail
-
-NEW_IMAGE="${1:-}"
 
 log()  { printf '==> %s\n' "$*"; }
 warn() { printf 'WARNING: %s\n' "$*" >&2; }
 err()  { printf 'ERROR: %s\n' "$*" >&2; }
-
-if [[ -z "${NEW_IMAGE}" ]]; then
-    echo "Usage: $0 <path-to-new-image>" >&2
-    exit 1
-fi
-
-if [[ ! -f "${NEW_IMAGE}" ]]; then
-    err "File '${NEW_IMAGE}' does not exist or is not a regular file."
-    exit 1
-fi
 
 DEPLOY_DIR="${HUNCHEN3_DEPLOY_DIR:-/opt/hunchen3}"
 RELEASES_DIR="${DEPLOY_DIR}/releases"
@@ -58,10 +50,70 @@ CURRENT_LINK="${DEPLOY_DIR}/current"
 SERVICE_NAME="${HUNCHEN3_SERVICE:-hunchen3.service}"
 SOCKET_NAME="${HUNCHEN3_SOCKET:-hunchen3.socket}"
 HEALTH_TIMEOUT="${HUNCHEN3_HEALTH_TIMEOUT:-20}"
-KEEP_RELEASES="${HUNCHEN3_KEEP_RELEASES:-5}"
+# A TOTAL, the live image included: 2 keeps the image that is serving and the
+# one it replaced, and deletes everything older. It is never allowed below 2
+# while a predecessor exists, because that image is what a failed next deploy
+# rolls back to.
+KEEP_RELEASES="${HUNCHEN3_KEEP_RELEASES:-2}"
 
+current_target() {
+    [[ -L "${CURRENT_LINK}" || -e "${CURRENT_LINK}" ]] || return 1
+    readlink -f "${CURRENT_LINK}" 2>/dev/null
+}
+
+# The kept predecessor: the newest release that is not the live one. This is the
+# downgrade path. Because retention is 2 it is always exactly one file, not a
+# search through a pile of builds.
+previous_release() {
+    local live candidate
+    live="$(current_target || true)"
+    while read -r candidate; do
+        if [[ -n "${candidate}" && "${candidate}" != "${live}" ]]; then
+            printf '%s' "${candidate}"
+            break
+        fi
+    done < <(ls -1t "${RELEASES_DIR}"/hunchen3-server-* 2>/dev/null || true)
+}
+
+case "${1:-}" in
+    -h|--help)
+        sed -n '2,40p' "$0" | sed 's/^# \{0,1\}//'
+        exit 0
+        ;;
+    --list)
+        live="$(current_target || true)"
+        pred="$(previous_release || true)"
+        printf 'live:        %s\n' "${live:-<none>}"
+        printf 'predecessor: %s\n' "${pred:-<none>}"
+        exit 0
+        ;;
+    --previous)
+        NEW_IMAGE="$(previous_release || true)"
+        if [[ -z "${NEW_IMAGE}" || ! -f "${NEW_IMAGE}" ]]; then
+            err "no predecessor release to redeploy in ${RELEASES_DIR}"
+            err "(--previous needs a release older than the live one; see --list)"
+            exit 1
+        fi
+        log "Downgrading to the kept predecessor: ${NEW_IMAGE}"
+        ;;
+    "")
+        echo "Usage: $0 <path-to-image> | --previous | --list | --help" >&2
+        exit 1
+        ;;
+    *)
+        NEW_IMAGE="$1"
+        ;;
+
+esac
+
+if [[ ! -f "${NEW_IMAGE}" ]]; then
+    err "File '${NEW_IMAGE}' does not exist or is not a regular file."
+    exit 1
+fi
+
+# The pid keeps two deploys in the same second from sharing a release file.
 TIMESTAMP="$(date +%Y%m%d_%H%M%S)"
-TARGET_BIN="${RELEASES_DIR}/hunchen3-server-${TIMESTAMP}"
+TARGET_BIN="${RELEASES_DIR}/hunchen3-server-${TIMESTAMP}_$$"
 
 # --- the port the service actually listens on -------------------------------
 #
@@ -259,14 +311,21 @@ fi
 
 if (( health_ok == 1 )); then
     log "Handoff complete: ${OLD_PID:-<was stopped>} -> ${NEW_PID:-<unknown>} (image ${TARGET_BIN})"
-    # keep a bounded number of releases
-    if [[ "${KEEP_RELEASES}" =~ ^[0-9]+$ ]] && (( KEEP_RELEASES > 0 )); then
-        mapfile -t olds < <(ls -1t "${RELEASES_DIR}"/hunchen3-server-* 2>/dev/null | tail -n +$(( KEEP_RELEASES + 1 )) || true)
-        for old in "${olds[@]:-}"; do
-            [[ -n "${old}" && "${old}" != "${TARGET_BIN}" ]] || continue
-            rm -f "${old}"
-        done
-    fi
+    # Two images, the live one included: this one and the one it replaced.
+    # The predecessor is protected by NAME as well as by age — a release whose
+    # mtime was preserved by some copy could otherwise sort below an unrelated
+    # older file and be deleted, and that is exactly the image the next failed
+    # deploy rolls back to.
+    keep="${KEEP_RELEASES}"
+    if ! [[ "${keep}" =~ ^[0-9]+$ ]] || (( keep < 2 )); then keep=2; fi
+    mapfile -t olds < <(ls -1t "${RELEASES_DIR}"/hunchen3-server-* 2>/dev/null | tail -n +$(( keep + 1 )) || true)
+    for old in "${olds[@]:-}"; do
+        [[ -n "${old}" ]] || continue
+        if [[ "${old}" == "${TARGET_BIN}" ]]; then continue; fi
+        if [[ -n "${PREVIOUS_TARGET}" && "${old}" == "${PREVIOUS_TARGET}" ]]; then continue; fi
+        rm -f "${old}"
+        log "Pruned: ${old}"
+    done
     log "Deployment of ${NEW_IMAGE} completed and verified."
     exit 0
 fi

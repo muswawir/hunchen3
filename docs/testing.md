@@ -10,7 +10,7 @@ All suites, current counts: `:hunchen3-quic-routing` (4),
 `:hunchen3-chunked` (28), `:hunchen3-edge` (39),
 `:hunchen3-ws` (130), `:hunchen3-cert-rotate` (64),
 `:hunchen3-limits` (49), `:hunchen3-shutdown` (29),
-`:hunchen3-upgrade` (29), `:hunchen3-edge-reload` (37),
+`:hunchen3-upgrade` (47), `:hunchen3-edge-reload` (37),
 `:hunchen3-edge-apply` (23) — 432 checks, all green in one process,
 in that order, zero cross-suite noise (no leaked threads, no stray
 `*error-output*` chatter: teardown is orderly everywhere, see
@@ -118,7 +118,13 @@ whether a bad deploy reaches production: a good image is copied, verified and
 swapped; a dead or silent image is refused during pre-flight with the live
 service untouched; pre-flight runs on its own port (so it never fights the
 live image for the socket or Swank); a failed live health gate rolls back to
-the previous release and exits non-zero; old releases are pruned.
+the previous release and exits non-zero.
+
+Retention and downgrade are pinned too: after a deploy exactly **two** images
+remain (the live one and its predecessor, with the predecessor surviving even
+though it is the older file), asking for fewer than two cannot delete the
+rollback target, `--previous` redeploys the predecessor through the same gate
+and lands `current` on its bytes, and `--list` names both files.
 
 ## Edge config reload (`tests/edge-reload-test.lisp`)
 

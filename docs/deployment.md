@@ -152,7 +152,9 @@ sudo systemctl enable --now hunchen3.socket
 The script [`bin/hunchen3-upgrade`](../bin/hunchen3-upgrade) automates deploying new binary images on any generic Linux system:
 
 ```bash
-hunchen3-upgrade <path-to-new-image>
+hunchen3-upgrade <path-to-image>     # deploy it — a newer OR an older image
+hunchen3-upgrade --previous          # redeploy the kept predecessor (downgrade)
+hunchen3-upgrade --list              # what is live, and what is kept
 # Example:
 hunchen3-upgrade /tmp/hunchen3-server-v2
 ```
@@ -168,7 +170,12 @@ hunchen3-upgrade /tmp/hunchen3-server-v2
 4. **Health gate**: polls the live URL for `HUNCHEN3_HEALTH_TIMEOUT` (default
    20 s). On failure it points `current` back at the previous release, restarts
    again, and exits non-zero — or says plainly that there was nothing to roll
-   back to. Old releases beyond `HUNCHEN3_KEEP_RELEASES` (default 5) are pruned.
+   back to. Then **two images are kept**: the one now live and the one it
+   replaced. Everything older is deleted, and each deletion is named in the
+   output. The predecessor is protected by *name* as well as by age, because it
+   is the only image a failed next deploy can roll back to;
+   `HUNCHEN3_KEEP_RELEASES` overrides the total but never below 2 while a
+   predecessor exists.
 
 If the unit was not running it is just started; there is nothing to drain.
 
@@ -196,10 +203,37 @@ Not hot-swappable: **HTTP/3**. The h3 acceptor binds its own UDP socket inside
 the process, so QUIC service stops for the length of the swap; connected QUIC
 sessions are not handed over.
 
+### Downgrade
+
+There is no separate downgrade command and no version comparison: to this
+script an image is an opaque file, and it does not pretend to know which one is
+newer. Two things make going back ordinary work instead.
+
+* `--previous` redeploys the kept predecessor — the newest release that is not
+  the live one. It goes through the same checksum, pre-flight, swap, health gate
+  and rollback as any other deploy, so a predecessor that no longer boots is
+  refused while the live service keeps serving.
+* `--list` names both files, which is everything an operator needs before
+  deciding.
+
+Because retention is two, `--previous` always has exactly one candidate rather
+than a pile of builds to search — and it still works *after* a downgrade, where
+the newer image has become the predecessor (so the same flag takes you back
+forward).
+
 ### Configuration Environment Variables:
 - `HUNCHEN3_DEPLOY_DIR`: Root installation directory (default: `/opt/hunchen3`).
 - `HUNCHEN3_SERVICE`: Name of the systemd service (default: `hunchen3.service`).
 - `HUNCHEN3_SOCKET`: Name of the systemd socket (default: `hunchen3.socket`).
+- `HUNCHEN3_HEALTH_URL`: status URL the health gate polls (default: derived from
+  the port the socket unit listens on).
+- `HUNCHEN3_HEALTH_TIMEOUT`: seconds the gate and the pre-flight wait (default: `20`).
+- `HUNCHEN3_PREFLIGHT_PORT`: port for the trial run (default: a free one picked
+  at random; the trial never shares the live port).
+- `HUNCHEN3_PREFLIGHT=0`: skip the pre-flight. Not recommended — it is the only
+  step that keeps a bad image from reaching the symlink.
+- `HUNCHEN3_KEEP_RELEASES`: images kept in **total**, the live one included
+  (default: `2` — live + its predecessor; floor of 2 while a predecessor exists).
 
 ---
 
