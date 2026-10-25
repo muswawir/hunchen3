@@ -34,6 +34,9 @@
 #   HUNCHEN3_HEALTH_TIMEOUT  seconds to wait for health   (default 20)
 #   HUNCHEN3_PREFLIGHT_PORT  port for the trial run       (default: a free one)
 #   HUNCHEN3_PREFLIGHT=0     skip step 2                  (not recommended)
+#   HUNCHEN3_IMAGE_GLOB      which files in releases/ are images
+#                            (default hunchen3-server-*; a host that embeds the
+#                            edge sets its own, e.g. deepreed-server-*)
 #   HUNCHEN3_KEEP_RELEASES   images kept in TOTAL, live one included (default 2):
 #                            the image that is serving and the one it replaced.
 #                            Everything older is deleted after a good deploy.
@@ -56,6 +59,13 @@ HEALTH_TIMEOUT="${HUNCHEN3_HEALTH_TIMEOUT:-20}"
 # rolls back to.
 KEEP_RELEASES="${HUNCHEN3_KEEP_RELEASES:-2}"
 
+# Which files in releases/ are images, and what a new one is called. Hunchen3
+# itself names them hunchen3-server-*; a host that embeds the edge (deepreed
+# ships it as one package) names them after its own product, and the retention
+# and downgrade logic has to see those or it silently reports "no predecessor".
+IMAGE_GLOB="${HUNCHEN3_IMAGE_GLOB:-hunchen3-server-*}"
+IMAGE_PREFIX="${IMAGE_GLOB%\*}"
+
 current_target() {
     [[ -L "${CURRENT_LINK}" || -e "${CURRENT_LINK}" ]] || return 1
     readlink -f "${CURRENT_LINK}" 2>/dev/null
@@ -72,7 +82,7 @@ previous_release() {
             printf '%s' "${candidate}"
             break
         fi
-    done < <(ls -1t "${RELEASES_DIR}"/hunchen3-server-* 2>/dev/null || true)
+    done < <(ls -1t "${RELEASES_DIR}"/${IMAGE_GLOB} 2>/dev/null || true)
 }
 
 case "${1:-}" in
@@ -113,7 +123,7 @@ fi
 
 # The pid keeps two deploys in the same second from sharing a release file.
 TIMESTAMP="$(date +%Y%m%d_%H%M%S)"
-TARGET_BIN="${RELEASES_DIR}/hunchen3-server-${TIMESTAMP}_$$"
+TARGET_BIN="${RELEASES_DIR}/${IMAGE_PREFIX}${TIMESTAMP}_$$"
 
 # --- the port the service actually listens on -------------------------------
 #
@@ -324,7 +334,7 @@ if (( health_ok == 1 )); then
     # deploy rolls back to.
     keep="${KEEP_RELEASES}"
     if ! [[ "${keep}" =~ ^[0-9]+$ ]] || (( keep < 2 )); then keep=2; fi
-    mapfile -t olds < <(ls -1t "${RELEASES_DIR}"/hunchen3-server-* 2>/dev/null | tail -n +$(( keep + 1 )) || true)
+    mapfile -t olds < <(ls -1t "${RELEASES_DIR}"/${IMAGE_GLOB} 2>/dev/null | tail -n +$(( keep + 1 )) || true)
     for old in "${olds[@]:-}"; do
         [[ -n "${old}" ]] || continue
         if [[ "${old}" == "${TARGET_BIN}" ]]; then continue; fi

@@ -385,3 +385,31 @@ h.HTTPServer((\"127.0.0.1\",int(sys.argv[1])),H).serve_forever()"))
         (fiveam:is (search "live:        /" out) "the live release, by path")
         (fiveam:is (search "predecessor: /" out) "and the one kept for a downgrade")
         (fiveam:is (search "releases/hunchen3-server-" out))))))
+
+(fiveam:test upgrade-image-glob-follows-the-product-name
+  "A host that embeds the edge names its images after itself. Retention and
+   --previous are the same policy there, so the glob has to follow the names:
+   deepreed-server-* under /usr/lib/deepreed/releases, not hunchen3-server-*."
+  (%with-deploy-fixture (dir)
+    (let* ((rel (format nil "~a/releases" dir))
+           (old (format nil "~a/deepreed-server-0.0.24-1" rel))
+           (new (format nil "~a/deepreed-server-0.0.25-1" rel)))
+      (dolist (f (list old new))
+        (with-open-file (out f :direction :output :if-exists :supersede)
+          (format out "#!/usr/bin/env bash~%echo image~%"))
+        (uiop:run-program (list "chmod" "+x" f)))
+      (uiop:run-program (list "ln" "-sfn" new (format nil "~a/current" dir)))
+      (flet ((listing (glob)
+               ;; PATH spelled out: the stub only has to win for systemctl.
+               (%sh (format nil "cd '~a' && env HUNCHEN3_IMAGE_GLOB='~a' HUNCHEN3_DEPLOY_DIR='~a' PATH='~a/stub:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin' bash '~a' --list 2>&1"
+                            dir glob dir dir (%script-path)))))
+        (multiple-value-bind (out code) (listing "deepreed-server-*")
+          (fiveam:is (= 0 code) (format nil "~a" out))
+          (fiveam:is (search (format nil "live:        ~a" new) out) (format nil "~a" out))
+          (fiveam:is (search (format nil "predecessor: ~a" old) out)
+                     (format nil "the glob must find the predecessor by the host's name:~%~a" out)))
+        ;; The default glob is hunchen3's own, and in this layout it matches
+        ;; nothing: that is the blindness the knob exists to fix.
+        (multiple-value-bind (out code) (listing "hunchen3-server-*")
+          (fiveam:is (= 0 code) (format nil "~a" out))
+          (fiveam:is (search "predecessor: <none>" out) (format nil "~a" out)))))))
