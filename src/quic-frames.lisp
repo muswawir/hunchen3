@@ -1,0 +1,212 @@
+;;; quic-frames.lisp — QUIC frame encode/decode (RFC 9000 §19).
+;;; Frames handled: PADDING, PING, ACK (no ECN), CRYPTO, STREAM,
+;;; MAX_DATA, MAX_STREAM_DATA, MAX_STREAMS, CONNECTION_CLOSE (both
+;;; types), HANDSHAKE_DONE. NEW_TOKEN / RETRY / DATAGRAM / PATH_*
+;;; are out of scope for this implementation.
+(in-package #:hunchen3)
+
+(define-condition quic-frame-error (error)
+  ((detail :initarg :detail :reader quic-frame-detail)))
+
+(defconstant +qf-padding+ #x00)
+(defconstant +qf-ping+ #x01)
+(defconstant +qf-ack+ #x02)
+(defconstant +qf-crypto+ #x06)
+(defconstant +qf-stream-base+ #x08)
+(defconstant +qf-max-data+ #x10)
+(defconstant +qf-max-stream-data+ #x11)
+(defconstant +qf-max-streams-bidi+ #x12)
+(defconstant +qf-max-streams-uni+ #x13)
+(defconstant +qf-cc-quic+ #x1c)
+(defconstant +qf-cc-app+ #x1d)
+(defconstant +qf-handshake-done+ #x1e)
+
+(defun qf-stream-type (offset-p len-p fin-p)
+  (+ +qf-stream-base+
+     (if offset-p 4 0) (if len-p 2 0) (if fin-p 1 0)))
+
+;;; ---- decode ----
+
+(defstruct qf-ack-range (largest 0) (smallest 0))
+
+(defun qf-decode-ack (octets start end)
+  "Decode an ACK frame body at START. Returns (ranges delay next-pos).
+   RANGES is a list of (largest . smallest), highest first."
+  (declare (type (vector (unsigned-byte 8)) octets)
+           (type fixnum start end)
+           (optimize (speed 3) (safety 1)))
+  (multiple-value-bind (largest p1) (quic-varint-decode octets :start start)
+    (declare (type fixnum largest p1))
+    (multiple-value-bind (delay p2) (quic-varint-decode octets :start p1)
+      (declare (type fixnum delay p2))
+      (multiple-value-bind (nrange p3) (quic-varint-decode octets :start p2)
+        (declare (type fixnum nrange p3))
+        (multiple-value-bind (first p4) (quic-varint-decode octets :start p3)
+          (declare (type fixnum first p4))
+          (let ((ranges (list (cons largest (- largest first))))
+                (pos p4)
+                (smallest (- largest first)))
+            (declare (type fixnum pos smallest))
+            (loop repeat nrange do
+              (multiple-value-bind (gap p5) (quic-varint-decode octets :start pos)
+                (declare (type fixnum gap p5))
+                (multiple-value-bind (rlen p6) (quic-varint-decode octets :start p5)
+                  (declare (type fixnum rlen p6))
+                  (let ((nl (- smallest gap 2)))
+                    (declare (type fixnum nl))
+                    (push (cons nl (- nl rlen)) ranges)
+                    (setf smallest (- nl rlen) pos p6)))))
+            (values (nreverse ranges) delay pos)))))))
+
+(defun qf-encode-ack (ranges delay)
+  "RANGES: list of (largest . smallest), highest first. DELAY in microseconds.
+   Single buffer (was: one CONCATENATE per range, O(n^2))."
+  (declare (optimize (speed 3) (safety 1)))
+  (unless ranges (error 'quic-frame-error :detail "ACK needs a range"))
+  (let ((v (make-ub8 32))
+        (first (first ranges)))
+    (ub8-emit-varint v (car first))
+    (ub8-emit-varint v delay)
+    (ub8-emit-varint v (1- (length ranges)))
+    (ub8-emit-varint v (- (car first) (cdr first)))
+    (loop with prev-small = (cdr first)
+          for r in (rest ranges) do
+            (ub8-emit-varint v (- prev-small (car r) 2))
+            (ub8-emit-varint v (- (car r) (cdr r)))
+            (setf prev-small (cdr r)))
+    (ub8-finish v)))
+
+(defun qf-skip-varints (octets pos count)
+  (loop repeat count do
+    (multiple-value-bind (v np) (quic-varint-decode octets :start pos)
+      (declare (ignore v))
+      (setf pos np)))
+  pos)
+
+(defun qf-decode-frames (octets &key (start 0) end)
+  "Decode all frames in OCTETS. Returns a list of frame plists:
+   (:type :padding) (:type :ping) (:type :ack :ranges :delay)
+   (:type :crypto :offset :data) (:type :stream :id :offset :data :fin)
+   (:type :max-data :max) (:type :max-stream-data :id :max)
+   (:type :max-streams :bidi :max) (:type :close :quic :code :reason)
+   (:type :handshake-done). Unknown frame types signal quic-frame-error."
+  (let ((end (or end (length octets)))
+        (pos start)
+        (out nil))
+    (loop while (< pos end) do
+      (multiple-value-bind (ftype p1) (quic-varint-decode octets :start pos)
+        (cond
+          ((= ftype +qf-padding+)
+           (push (list :type :padding) out)
+           (setf pos p1))
+          ((= ftype +qf-ping+)
+           (push (list :type :ping) out)
+           (setf pos p1))
+          ((or (= ftype +qf-ack+) (= ftype (1+ +qf-ack+)))
+           (multiple-value-bind (ranges delay p2) (qf-decode-ack octets p1 end)
+             (when (= ftype (1+ +qf-ack+))
+               ;; ECN counts: 3 varints, skipped (not supported)
+               (setf p2 (qf-skip-varints octets p2 3)))
+             (push (list :type :ack :ranges ranges :delay delay) out)
+             (setf pos p2)))
+          ((= ftype +qf-crypto+)
+           (multiple-value-bind (off p2) (quic-varint-decode octets :start p1)
+             (multiple-value-bind (len p3) (quic-varint-decode octets :start p2)
+               (push (list :type :crypto :offset off
+                           :data (subseq octets p3 (+ p3 len)))
+                     out)
+               (setf pos (+ p3 len)))))
+          ((and (>= ftype +qf-stream-base+) (< ftype #x10))
+           (let ((off-p (logbitp 2 ftype))
+                 (len-p (logbitp 1 ftype))
+                 (fin-p (logbitp 0 ftype)))
+             (multiple-value-bind (sid p2) (quic-varint-decode octets :start p1)
+               (multiple-value-bind (off p3)
+                   (if off-p (quic-varint-decode octets :start p2) (values 0 p2))
+                 (multiple-value-bind (dlen p4)
+                     (if len-p (quic-varint-decode octets :start p3)
+                         (values (- end p3) p3))
+                   (push (list :type :stream :id sid :offset off :fin fin-p
+                               :data (subseq octets p4 (+ p4 dlen)))
+                         out)
+                   (setf pos (+ p4 dlen)))))))
+          ((= ftype +qf-max-data+)
+           (multiple-value-bind (m p2) (quic-varint-decode octets :start p1)
+             (push (list :type :max-data :max m) out)
+             (setf pos p2)))
+          ((= ftype +qf-max-stream-data+)
+           (multiple-value-bind (sid p2) (quic-varint-decode octets :start p1)
+             (multiple-value-bind (m p3) (quic-varint-decode octets :start p2)
+               (push (list :type :max-stream-data :id sid :max m) out)
+               (setf pos p3))))
+          ((or (= ftype +qf-max-streams-bidi+) (= ftype +qf-max-streams-uni+))
+           (multiple-value-bind (m p2) (quic-varint-decode octets :start p1)
+             (push (list :type :max-streams
+                         :bidi (= ftype +qf-max-streams-bidi+) :max m)
+                   out)
+             (setf pos p2)))
+          ((or (= ftype +qf-cc-quic+) (= ftype +qf-cc-app+))
+           (multiple-value-bind (code p2) (quic-varint-decode octets :start p1)
+             (multiple-value-bind (ft p3)
+                 (if (= ftype +qf-cc-quic+)
+                     (quic-varint-decode octets :start p2) (values nil p2))
+               (multiple-value-bind (rlen p4) (quic-varint-decode octets :start p3)
+                 (push (list :type :close :quic (= ftype +qf-cc-quic+)
+                             :code code :frame-type ft
+                             :reason (subseq octets p4 (+ p4 rlen)))
+                       out)
+                 (setf pos (+ p4 rlen))))))
+          ((= ftype +qf-handshake-done+)
+           (push (list :type :handshake-done) out)
+           (setf pos p1))
+          (t (error 'quic-frame-error :detail
+                    (format nil "unknown frame type ~x" ftype))))))
+    (nreverse out)))
+
+;;; ---- encode ----
+
+(defun qf-encode-crypto (offset data)
+  (declare (type (integer 0 #x3fffffffffffffff) offset)
+           (type (vector (unsigned-byte 8)) data)
+           (optimize (speed 3) (safety 1)))
+  (let ((v (make-ub8 (+ 9 (length data)))))
+    (ub8-push v +qf-crypto+)
+    (ub8-emit-varint v offset)
+    (ub8-emit-varint v (length data))
+    (ub8-append v data)
+    (ub8-finish v)))
+
+(defun qf-encode-stream (id offset data fin-p)
+  "STREAM frame (RFC 9000 §19.8). The Offset field is present only
+   when nonzero (OFF bit); a zero offset must be omitted, not written
+   as a zero varint, or the peer misreads Length."
+  (declare (type (integer 0 #x3fffffffffffffff) id offset)
+           (type (vector (unsigned-byte 8)) data)
+           (optimize (speed 3) (safety 1)))
+  (let ((off-p (> offset 0))
+        (v (make-ub8 (+ 27 (length data)))))
+    (ub8-push v (qf-stream-type off-p t fin-p))
+    (ub8-emit-varint v id)
+    (when off-p (ub8-emit-varint v offset))
+    (ub8-emit-varint v (length data))
+    (ub8-append v data)
+    (ub8-finish v)))
+
+(defun qf-encode-close-app (code &optional (reason #.(make-array 0 :element-type '(unsigned-byte 8))))
+  (declare (type (integer 0 #x3fffffffffffffff) code)
+           (type (vector (unsigned-byte 8)) reason)
+           (optimize (speed 3) (safety 1)))
+  (let ((v (make-ub8 (+ 18 (length reason)))))
+    (ub8-push v +qf-cc-app+)
+    (ub8-emit-varint v code)
+    (ub8-emit-varint v (length reason))
+    (ub8-append v reason)
+    (ub8-finish v)))
+
+(defun qf-encode-max-data (max)
+  (declare (type (integer 0 #x3fffffffffffffff) max)
+           (optimize (speed 3) (safety 1)))
+  (let ((v (make-ub8 9)))
+    (ub8-push v +qf-max-data+)
+    (ub8-emit-varint v max)
+    (ub8-finish v)))

@@ -1,0 +1,230 @@
+;;; h2-acceptor.lisp — Hunchentoot integration (Hunchentoot-only seam).
+;;; Two dedicated acceptors: H2C-ACCEPTOR (cleartext, prior knowledge)
+;;; and H2-SSL-ACCEPTOR (TLS; ALPN "h2" serves HTTP/2, anything else
+;;; falls through to Hunchentoot's HTTP/1.1 loop on the same port).
+;;; Single-port H1+h2c upgrade is phase 2 (it needs byte replay).
+(in-package #:hunchen3)
+
+(defclass h2-acceptor-mixin ()
+  ((h2-enabled :initarg :h2-enabled :accessor h2-enabled-p :initform t)
+   (h2-max-streams :initarg :h2-max-streams :reader h2-max-streams
+                   :initform 100)
+   (h2-pool :initform nil :accessor h2-acceptor-pool))
+  (:documentation "Mix into an acceptor to add HTTP/2."))
+
+(defmethod hunchentoot:start :after ((acceptor h2-acceptor-mixin))
+  (when (h2-enabled-p acceptor)
+    (unless (h2-acceptor-pool acceptor)
+      (setf (h2-acceptor-pool acceptor) (make-h2-worker-pool :size 16)))))
+
+(defmethod hunchentoot:stop :before ((acceptor h2-acceptor-mixin) &key soft)
+  (declare (ignore soft))
+  (when (h2-acceptor-pool acceptor)
+    (stop-h2-worker-pool (h2-acceptor-pool acceptor))
+    (setf (h2-acceptor-pool acceptor) nil)))
+
+(defclass h2c-acceptor (h2-acceptor-mixin hunchentoot:acceptor)
+  ()
+  (:documentation "Cleartext HTTP/2 with prior knowledge (RFC 9113 §3.4).
+Serve this on its own port; clients must send the connection preface
+immediately (curl --http2-prior-knowledge)."))
+
+(defclass h2-ssl-acceptor (h2-acceptor-mixin hunchentoot:ssl-acceptor)
+  ()
+  (:documentation "TLS acceptor with ALPN. Clients negotiating \"h2\"
+get HTTP/2; \"http/1.1\" or no ALPN get Hunchentoot's normal loop."))
+
+(defvar *pending-stream* nil
+  "Initialized connection stream stashed for the H1 fallback path.")
+
+(defun %tcp-nodelay (socket)
+  "Best-effort TCP_NODELAY on an accepted socket. HTTP/2 writes many
+   small frames (HEADERS then DATA in separate flushes); with Nagle
+   on, each response stalls ~40 ms against the peer's delayed ACK
+   (measured: 53 ms/req sequential vs sub-ms with nodelay)."
+  (ignore-errors (setf (usocket:socket-option socket :tcp-nodelay) t)))
+
+(defmethod hunchentoot:process-connection ((acceptor h2c-acceptor) socket)
+  (unless (hunchentoot::acceptor-shutdown-p acceptor)
+    (guard-connection
+     acceptor "h2c connection"
+     (lambda ()
+       (if (not (h2-enabled-p acceptor))
+           (call-next-method)
+           (progn (%tcp-nodelay socket)
+                  (let* ((raw (hunchentoot::make-socket-stream socket acceptor))
+                         (remote (multiple-value-list
+                                  (hunchentoot::get-peer-address-and-port socket)))
+                         (local (multiple-value-list
+                                 (hunchentoot::get-local-address-and-port socket))))
+                    (handler-case (serve-h2-connection acceptor socket raw
+                                                      remote local)
+                      (frame-error (e)
+                        (log-connection-error acceptor "h2c connection" e))))))))))
+
+(defmethod hunchentoot::initialize-connection-stream
+    ((acceptor h2-ssl-acceptor) stream)
+  ;; ONE wrap, deliberately without CALL-NEXT-METHOD.
+  ;;
+  ;; Hunchentoot's own ssl-acceptor method is the next one in the chain and it
+  ;; wraps the stream itself (SSL.LISP: (CALL-NEXT-METHOD ACCEPTOR
+  ;; (MAKE-SSL-SERVER-STREAM STREAM ...))). Calling it with an already-wrapped
+  ;; stream wrapped a second time: the measurable result was a TLS ClientHello
+  ;; handed to the HTTP parser — Hunchentoot logged "Read character #\Nul, but
+  ;; expected #\Newline" and curl reported "unexpected eof while reading" for
+  ;; every handshake. The base ACCEPTOR method (the one CALL-NEXT-METHOD would
+  ;; reach after ssl-acceptor) does nothing, so there is nothing to skip.
+  (or *pending-stream*
+      (make-tls-server-stream acceptor stream)))
+
+(defvar *alpn-support* :unknown
+  "Whether this cl+ssl's MAKE-SSL-SERVER-STREAM takes :ALPN-PROTOCOLS.
+   Measured once: cl+ssl-20260101-git does NOT. It signals an unknown-keyword
+   error the moment it is called, which is why every TLS handshake used to
+   fail with the client reporting an unexpected eof: the server closed the
+   connection while the client was still in its ClientHello.
+   (No double quotes in this docstring for that exact reason — see AGENTS.md:
+   a ps-defun docstring becomes a JS comment, and the reader cares here too.)")
+
+(defun guard-connection (acceptor context thunk)
+  "Run THUNK, but never let one connection's failure escape the taskmaster.
+
+   Hunchentoot spawns a thread per connection and does not wrap the call in a
+   handler that covers the TLS handshake, so anything signalled here reaches the
+   thread's top level: under --disable-debugger that is process exit. Measured,
+   not hypothesised: a browser that rejected the local certificate sent alert 46
+   and the server was gone — one connection from an internet-facing :443 could
+   take the box down. Log it, drop the connection, keep serving."
+  ;; HUNCHEN3_DEBUG_CONN=1: a connection-level failure is otherwise a one-line
+  ;; warning with no location, which is not enough to tell an interop bug (a
+  ;; browser that quits after our first frames) from a client that hung up.
+  ;; HANDLER-BIND, not HANDLER-CASE: the stack has to be printed before the
+  ;; unwind, or the backtrace is just this function.
+  (if (uiop:getenv "HUNCHEN3_DEBUG_CONN")
+      (handler-bind ((error
+                       (lambda (e)
+                         (ignore-errors
+                          (format *error-output* "~&hunchen3: ~a: ~a~%~a~%"
+                                  context e
+                                  (with-output-to-string (s)
+                                    (sb-debug:print-backtrace
+                                     :stream s :count 40)))
+                          (finish-output *error-output*)))))
+        (funcall thunk))
+      (handler-case
+          (funcall thunk)
+        (error (e)
+          (log-connection-error acceptor context e)
+          nil))))
+
+(defun alpn-supported-p ()
+  "True when this image can negotiate ALPN on a server stream.
+
+   This used to ask whether MAKE-SSL-SERVER-STREAM takes :ALPN-PROTOCOLS, and
+   the answer on every cl+ssl this project has run against is no — a probe that
+   describes a limitation rather than testing for the thing we can actually do.
+   Server-side ALPN is now installed by us (ALPN.LISP, SSL_CTX_set_alpn_select_cb
+   on cl+ssl's global context), so the question is whether that entry point
+   exists in this libssl. Calling it is the test; the answer is cached."
+  (install-server-alpn))
+
+(defun make-tls-server-stream (acceptor stream)
+  "TLS-wrap STREAM for ACCEPTOR, with ALPN when this libssl allows it.
+
+   The ALPN offer is chosen per connection, not per image: the selector is on
+   cl+ssl's GLOBAL context, and *ALPN-PREFERENCE* is bound here, around the
+   handshake, so this acceptor decides. An acceptor with H2 disabled offers
+   only http/1.1 — a client that then speaks h2 to a connection handled by the
+   HTTP/1.1 loop would hang, which is exactly the bug this binding prevents.
+
+   One wrapping call: the previous version piped the wrapped stream into
+   CALL-NEXT-METHOD, which reached Hunchentoot's own ssl-acceptor method and
+   wrapped it a second time."
+  (let ((certificate (hunchentoot:acceptor-ssl-certificate-file acceptor))
+        (key (hunchentoot:acceptor-ssl-privatekey-file acceptor))
+        (password (hunchentoot:acceptor-ssl-privatekey-password acceptor))
+        (*alpn-preference* (if (h2-enabled-p acceptor)
+                               '("h2" "http/1.1")
+                               '("http/1.1"))))
+    (alpn-supported-p)
+    (cl+ssl:make-ssl-server-stream
+     stream :certificate certificate :key key :password password)))
+
+(defun negotiated-h2-p (ssl-stream)
+  (string= (server-alpn-protocol ssl-stream) "h2"))
+
+(defmethod hunchentoot:process-connection :around
+    ((acceptor h2-ssl-acceptor) socket)
+  (guard-connection
+   acceptor "tls connection"
+   (lambda ()
+     (if (not (h2-enabled-p acceptor))
+         (call-next-method)
+         (progn (%tcp-nodelay socket)
+                (let* ((*pending-stream* nil)
+                       ;; Addresses are TCP facts, so read them BEFORE the TLS
+                       ;; wrap. Chrome opens a speculative connection and can
+                       ;; close it the instant the handshake finishes; asking
+                       ;; getpeername afterwards then raises ENOTCONN and the
+                       ;; whole connection (with a real request on it) was
+                       ;; dropped — measured as a 30 s navigation timeout with
+                       ;; no request ever reaching the handler.
+                       (remote (ignore-errors
+                                (multiple-value-list
+                                 (hunchentoot::get-peer-address-and-port socket))))
+                       (local (ignore-errors
+                               (multiple-value-list
+                                (hunchentoot::get-local-address-and-port socket))))
+                       (plain (hunchentoot::make-socket-stream socket acceptor))
+                       ;; The handshake happens HERE, and this is where a
+                       ;; client that dislikes our certificate aborts it.
+                       (init (hunchentoot::initialize-connection-stream
+                              acceptor plain)))
+                  (if (negotiated-h2-p init)
+                      (handler-case
+                          (serve-h2-connection acceptor socket init remote local)
+                        (frame-error (e)
+                          (log-connection-error acceptor
+                                                "h2 over TLS connection" e)))
+                      (let ((*pending-stream* init))
+                        (call-next-method)))))))))
+
+(defun advertise-alt-svc (h3-port &optional (proto "h3"))
+  "Advertise an HTTP/3 endpoint for discovery (RFC 9110 §10.2.1)."
+  (setf (hunchentoot:header-out "Alt-Svc")
+        (format nil "~a=\":~a\"" proto h3-port)))
+
+;;; --- Socket Handoff & Linux Systemd Activation Support ---
+
+(defun systemd-listen-fds ()
+  "Detects systemd socket activation on Linux.
+Returns a list of integer file descriptors passed by systemd, or NIL."
+  (let ((listen-pid (uiop:getenv "LISTEN_PID"))
+        (listen-fds (uiop:getenv "LISTEN_FDS")))
+    (when (and listen-pid listen-fds)
+      (let ((my-pid (sb-posix:getpid))
+            (pid (parse-integer listen-pid :junk-allowed t))
+            (n-fds (parse-integer listen-fds :junk-allowed t)))
+        (when (and pid (= pid my-pid) n-fds (plusp n-fds))
+          ;; SD_LISTEN_FDS_START is descriptor 3
+          (loop for fd from 3 below (+ 3 n-fds) collect fd))))))
+
+(defclass socket-handoff-mixin ()
+  ((inherited-socket-fd :initarg :inherited-socket-fd
+                        :accessor inherited-socket-fd
+                        :initform nil
+                        :documentation "File descriptor of pre-bound listening socket."))
+  (:documentation "Mix into any Hunchentoot or Hunchen3 acceptor to support
+zero-downtime socket handoffs, inherited file descriptors, and systemd socket activation."))
+
+(defmethod hunchentoot:start-listening ((acceptor socket-handoff-mixin))
+  (let ((fd (or (inherited-socket-fd acceptor)
+                (first (systemd-listen-fds)))))
+    (if fd
+        (let* ((sock (make-instance 'sb-bsd-sockets:inet-socket :type :stream :descriptor fd))
+               (u-sock (make-instance 'usocket:stream-server-usocket
+                                      :socket sock
+                                      :element-type '(unsigned-byte 8))))
+          (setf (hunchentoot::acceptor-listen-socket acceptor) u-sock))
+        (call-next-method))))
+

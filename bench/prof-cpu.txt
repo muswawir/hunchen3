@@ -1,0 +1,132 @@
+
+Number of samples:   1212
+Sample interval:     0.01 seconds
+Total sampling time: 12.12 seconds
+Graph cycles:        0
+Sampled threads:
+   #<THREAD tid=598977 "main thread" RUNNING {1200D48003}> (42192/1048576 bytes, 147 hash buckets)
+
+           Self        Total        Cumul
+  Nr  Count     %  Count     %  Count     %    Calls  Function
+------------------------------------------------------------------------
+   1    228  18.8    228  18.8    228  18.8        -  (LAMBDA (SB-PCL::.ARG0.) :IN "SYS:SRC;PCL;BRAID.LISP")
+   2    217  17.9   1085  89.5    445  36.7        -  (SB-PCL::FAST-METHOD TRIVIAL-GRAY-STREAMS:STREAM-READ-SEQUENCE (FLEXI-STREAMS::VECTOR-INPUT-STREAM T T T))
+   3    137  11.3    137  11.3    582  48.0        -  SB-VM::SLOW-HAIRY-DATA-VECTOR-REF/CHECK-BOUNDS
+   4    136  11.2    136  11.2    718  59.2        -  (LAMBDA (SB-PCL::.ARG0. SB-PCL::.ARG1.) :IN "SYS:SRC;PCL;BRAID.LISP")
+   5    102   8.4    102   8.4    820  67.7        -  SB-KERNEL:%SETELT
+   6     94   7.8     94   7.8    914  75.4        -  (SB-VM::OPTIMIZED-DATA-VECTOR-REF (UNSIGNED-BYTE 8))
+   7     75   6.2     75   6.2    989  81.6        -  SB-KERNEL:VECTOR-HAIRY-DATA-VECTOR-REF/CHECK-BOUNDS
+   8     67   5.5     67   5.5   1056  87.1        -  (SB-VM::OPTIMIZED-DATA-VECTOR-SET (UNSIGNED-BYTE 8))
+   9     60   5.0     60   5.0   1116  92.1        -  SB-KERNEL:VECTOR-HAIRY-DATA-VECTOR-SET
+  10     53   4.4     54   4.5   1169  96.5        -  SB-SPROF::UNAVAILABLE-FRAMES
+  11      9   0.7   1193  98.4   1178  97.2        -  DECHUNK-STREAM
+  12      4   0.3      4   0.3   1182  97.5        -  foreign function pthread_sigmask
+  13      2   0.2      2   0.2   1184  97.7        -  (LAMBDA (SB-PCL::.ARG0. SB-PCL::.ARG1.) :IN "SYS:SRC;PCL;DLISP3.LISP")
+  14      1   0.1      6   0.5   1185  97.8        -  (SB-PCL::FAST-METHOD TRIVIAL-GRAY-STREAMS:STREAM-WRITE-SEQUENCE (FLEXI-STREAMS::VECTOR-OUTPUT-STREAM T T T))
+  15      1   0.1      3   0.2   1186  97.9        -  VECTOR-PUSH-EXTEND
+  16      1   0.1      2   0.2   1187  97.9        -  READ-BYTE
+  17      1   0.1      1   0.1   1188  98.0        -  SB-KERNEL:TWO-ARG->
+  18      1   0.1      1   0.1   1189  98.1        -  (LAMBDA (SB-PCL::.ARG0. SB-PCL::.ARG1. &REST SB-PCL::.REST.) :IN "SYS:SRC;PCL;DLISP3.LISP")
+  19      1   0.1      1   0.1   1190  98.2        -  foreign function gc_find_freeish_pages
+  20      1   0.1      1   0.1   1191  98.3        -  (LAMBDA (SB-PCL::.ARG0.) :IN "SYS:SRC;PCL;BRAID.LISP")
+  21      1   0.1      1   0.1   1192  98.3        -  foreign function prepare_pages
+  22      1   0.1      1   0.1   1193  98.4        -  SB-KERNEL:TWO-ARG-STRING-EQUAL
+  23      1   0.1      1   0.1   1194  98.5        -  SB-KERNEL:TYPE-INTERSECTION2
+  24      1   0.1      1   0.1   1195  98.6        -  foreign function findhash
+  25      0   0.0   1212 100.0   1195  98.6        -  WORKLOAD
+  26      0   0.0   1212 100.0   1195  98.6        -  top level form
+  27      0   0.0   1212 100.0   1195  98.6        -  (FLET "G" :IN SB-C::%COMPILE-IN-LEXENV)
+  28      0   0.0   1212 100.0   1195  98.6        -  SB-C::%COMPILE-IN-LEXENV
+  29      0   0.0   1212 100.0   1195  98.6        -  SB-C:EVAL-WITH-COMPILE-IN-LEXENV
+  30      0   0.0   1212 100.0   1195  98.6        -  SB-IMPL::%SIMPLE-EVAL
+  31      0   0.0   1212 100.0   1195  98.6        -  SB-INT:SIMPLE-EVAL-IN-LEXENV
+  32      0   0.0   1212 100.0   1195  98.6        -  SB-EXT:EVAL-TLF
+  33      0   0.0   1212 100.0   1195  98.6        -  (LABELS SB-FASL::EVAL-FORM :IN SB-INT:LOAD-AS-SOURCE)
+  34      0   0.0   1212 100.0   1195  98.6        -  (LAMBDA (SB-KERNEL:FORM &KEY :CURRENT-INDEX &ALLOW-OTHER-KEYS) :IN SB-INT:LOAD-AS-SOURCE)
+  35      0   0.0   1212 100.0   1195  98.6        -  SB-C::%DO-FORMS-FROM-INFO
+  36      0   0.0   1212 100.0   1195  98.6        -  SB-INT:LOAD-AS-SOURCE
+  37      0   0.0   1212 100.0   1195  98.6        -  (LABELS SB-FASL::LOAD-STREAM-1 :IN LOAD)
+  38      0   0.0   1212 100.0   1195  98.6        -  SB-FASL::CALL-WITH-LOAD-BINDINGS
+  39      0   0.0   1212 100.0   1195  98.6        -  LOAD
+  40      0   0.0   1212 100.0   1195  98.6        -  SB-IMPL::PROCESS-EVAL/LOAD-OPTIONS
+  41      0   0.0   1212 100.0   1195  98.6        -  SB-IMPL::TOPLEVEL-INIT
+  42      0   0.0   1212 100.0   1195  98.6        -  (FLET SB-UNIX::BODY :IN SB-IMPL::START-LISP)
+  43      0   0.0   1212 100.0   1195  98.6        -  (FLET "WITHOUT-INTERRUPTS-BODY-3" :IN SB-IMPL::START-LISP)
+  44      0   0.0   1212 100.0   1195  98.6        -  SB-IMPL::%START-LISP
+  45      0   0.0   1212 100.0   1195  98.6        -  foreign function call_into_lisp_
+  46      0   0.0   1167  96.3   1195  98.6        -  (SB-PCL::FAST-METHOD SB-GRAY:STREAM-READ-SEQUENCE (TRIVIAL-GRAY-STREAMS:FUNDAMENTAL-INPUT-STREAM T))
+  47      0   0.0     11   0.9   1195  98.6        -  ALLOC-TRAMP
+  48      0   0.0      9   0.7   1195  98.6        -  foreign function lisp_alloc
+  49      0   0.0      8   0.7   1195  98.6        -  (SB-PCL::FAST-METHOD SB-GRAY:STREAM-WRITE-SEQUENCE (TRIVIAL-GRAY-STREAMS:FUNDAMENTAL-OUTPUT-STREAM T))
+  50      0   0.0      8   0.7   1195  98.6        -  SB-IMPL::WRITE-SEQ-IMPL
+  51      0   0.0      8   0.7   1195  98.6        -  WRITE-SEQUENCE
+  52      0   0.0      8   0.7   1195  98.6        -  WRITE-FRAME
+  53      0   0.0      5   0.4   1195  98.6        -  READ-FRAME
+  54      0   0.0      4   0.3   1195  98.6        -  foreign function maybe_gc
+  55      0   0.0      4   0.3   1195  98.6        -  foreign function interrupt_handle_pending
+  56      0   0.0      2   0.2   1195  98.6        -  foreign function gc_alloc_large
+  57      0   0.0      2   0.2   1195  98.6        -  SB-VM::EXTEND-VECTOR
+  58      0   0.0      2   0.2   1195  98.6        -  HUNCHEN3::READ-CHUNK-LINE
+  59      0   0.0      2   0.2   1195  98.6        -  SB-C:COMPILE-IN-LEXENV
+  60      0   0.0      2   0.2   1195  98.6        -  SB-PCL::PCL-COMPILE
+  61      0   0.0      1   0.1   1195  98.6        -  GENERIC->
+  62      0   0.0      1   0.1   1195  98.6        -  HUNCHEN3::HPACK-ENCODER-INSERT
+  63      0   0.0      1   0.1   1195  98.6        -  HPACK-ENCODE-BLOCK
+  64      0   0.0      1   0.1   1195  98.6        -  (SB-PCL::FAST-METHOD SB-GRAY:STREAM-READ-BYTE (FLEXI-STREAMS::VECTOR-INPUT-STREAM))
+  65      0   0.0      1   0.1   1195  98.6        -  SB-KERNEL:%ASSOC-TEST
+  66      0   0.0      1   0.1   1195  98.6        -  FLEXI-STREAMS:MAKE-EXTERNAL-FORMAT
+  67      0   0.0      1   0.1   1195  98.6        -  FLEXI-STREAMS:OCTETS-TO-STRING
+  68      0   0.0      1   0.1   1195  98.6        -  HUNCHEN3::HPACK-DECODE-STRING
+  69      0   0.0      1   0.1   1195  98.6        -  HPACK-DECODE-BLOCK
+  70      0   0.0      1   0.1   1195  98.6        -  SB-KERNEL::SIMPLIFY-INTERSECTIONS
+  71      0   0.0      1   0.1   1195  98.6        -  SB-KERNEL::%TYPE-INTERSECTION
+  72      0   0.0      1   0.1   1195  98.6        -  SB-KERNEL:TYPE-INTERSECTION
+  73      0   0.0      1   0.1   1195  98.6        -  SB-KERNEL::UNION-COMPLEX-SUBTYPEP-ARG2
+  74      0   0.0      1   0.1   1195  98.6        -  SB-KERNEL:CSUBTYPEP
+  75      0   0.0      1   0.1   1195  98.6        -  SB-KERNEL::%COERCE-TO-VALUES
+  76      0   0.0      1   0.1   1195  98.6        -  SB-C::MAKE-CAST
+  77      0   0.0      1   0.1   1195  98.6        -  SB-C::INSERT-CAST-BEFORE
+  78      0   0.0      1   0.1   1195  98.6        -  SB-C::ASSERT-LVAR-TYPE
+  79      0   0.0      1   0.1   1195  98.6        -  (LAMBDA (SB-C::ARG TYPE SB-C::LVARS &OPTIONAL SB-C::ANNOTATION) :IN SB-C::ASSERT-CALL-TYPE)
+  80      0   0.0      1   0.1   1195  98.6        -  SB-C::MAP-COMBINATION-ARGS-AND-TYPES
+  81      0   0.0      1   0.1   1195  98.6        -  SB-C::ASSERT-CALL-TYPE
+  82      0   0.0      1   0.1   1195  98.6        -  SB-C::VALIDATE-CALL-TYPE
+  83      0   0.0      1   0.1   1195  98.6        -  SB-C::IR1-CONVERT-COMBINATION-CHECKING-TYPE
+  84      0   0.0      1   0.1   1195  98.6        -  SB-C::IR1-CONVERT-COMBINATION-ARGS
+  85      0   0.0      1   0.1   1195  98.6        -  SB-C::IR1-CONVERT-LET*
+  86      0   0.0      1   0.1   1195  98.6        -  SB-C::IR1-CONVERT-BLOCK
+  87      0   0.0      1   0.1   1195  98.6        -  SB-C::IR1-CONVERT-AUX-BINDINGS
+  88      0   0.0      1   0.1   1195  98.6        -  SB-C::IR1-CONVERT-SPECIAL-BINDINGS
+  89      0   0.0      1   0.1   1195  98.6        -  SB-C::IR1-CONVERT-LAMBDA-BODY
+  90      0   0.0      1   0.1   1195  98.6        -  SB-C::IR1-CONVERT-LAMBDA
+  91      0   0.0      1   0.1   1195  98.6        -  SB-C::IR1-CONVERT-FLET
+  92      0   0.0      1   0.1   1195  98.6        -  SB-C::IR1-CONVERT
+  93      0   0.0      1   0.1   1195  98.6        -  SB-C::IR1-CONVERT-PROGN-BODY
+  94      0   0.0      1   0.1   1195  98.6        -  foreign function lisp_perfhash_with_options
+  95      0   0.0      1   0.1   1195  98.6        -  (FLET SB-C::GENERATE-PH :IN SB-C:MAKE-PERFECT-HASH-LAMBDA)
+  96      0   0.0      1   0.1   1195  98.6        -  SB-C:MAKE-PERFECT-HASH-LAMBDA
+  97      0   0.0      1   0.1   1195  98.6        -  SB-C::EXPAND-HASH-CASE-FOR-JUMP-TABLE
+  98      0   0.0      1   0.1   1195  98.6        -  SB-C::OR-EQ-TO-JUMP-TABLE
+  99      0   0.0      1   0.1   1195  98.6        -  SB-C::OR-EQ-TRANSFORM
+ 100      0   0.0      1   0.1   1195  98.6        -  SB-C::IR1-OPTIMIZE-COMBINATION
+ 101      0   0.0      1   0.1   1195  98.6        -  SB-C::IR1-OPTIMIZE
+ 102      0   0.0      1   0.1   1195  98.6        -  SB-C::IR1-OPTIMIZE-UNTIL-DONE
+ 103      0   0.0      1   0.1   1195  98.6        -  SB-C::IR1-OPTIMIZE-PHASE-1
+ 104      0   0.0      1   0.1   1195  98.6        -  SB-C::IR1-PHASES
+ 105      0   0.0      1   0.1   1195  98.6        -  SB-C::COMPILE-COMPONENT
+ 106      0   0.0      1   0.1   1195  98.6        -  (LAMBDA NIL :IN SB-C::%COMPILE-IN-LEXENV)
+ 107      0   0.0      1   0.1   1195  98.6        -  (FLET SB-C::WITH-IT :IN SB-C::%WITH-COMPILATION-UNIT)
+ 108      0   0.0      1   0.1   1195  98.6        -  SB-PCL::GET-NEW-FUN-GENERATOR
+ 109      0   0.0      1   0.1   1195  98.6        -  SB-PCL::GET-FUN
+ 110      0   0.0      1   0.1   1195  98.6        -  SB-PCL::MAKE-EFFECTIVE-METHOD-FUNCTION-INTERNAL
+ 111      0   0.0      1   0.1   1195  98.6        -  SB-PCL::GET-SECONDARY-DISPATCH-FUNCTION1
+ 112      0   0.0      1   0.1   1195  98.6        -  SB-PCL::CACHE-MISS-VALUES-INTERNAL
+ 113      0   0.0      1   0.1   1195  98.6        -  SB-PCL::CACHE-MISS-VALUES
+ 114      0   0.0      1   0.1   1195  98.6        -  SB-PCL::INITIAL-DFUN
+ 115      0   0.0      1   0.1   1195  98.6        -  (FLET SB-THREAD::WITH-RECURSIVE-LOCK-THUNK :IN SB-PCL::INSTALL-OPTIMIZED-CONSTRUCTOR)
+ 116      0   0.0      1   0.1   1195  98.6        -  (FLET "WITHOUT-INTERRUPTS-BODY-" :IN SB-THREAD::CALL-WITH-RECURSIVE-LOCK)
+ 117      0   0.0      1   0.1   1195  98.6        -  SB-THREAD::CALL-WITH-RECURSIVE-LOCK
+ 118      0   0.0      1   0.1   1195  98.6        -  SB-PCL::INSTALL-OPTIMIZED-CONSTRUCTOR
+ 119      0   0.0      1   0.1   1195  98.6        -  (LAMBDA (&REST SB-PCL::ARGS) :IN SB-PCL::INSTALL-INITIAL-CONSTRUCTOR)
+------------------------------------------------------------------------
+         17   1.4                                     elsewhere

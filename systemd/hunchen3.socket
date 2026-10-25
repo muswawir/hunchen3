@@ -1,0 +1,28 @@
+[Unit]
+Description=Hunchen3 Zero-Downtime Socket
+# Deliberately NO PartOf=hunchen3.service.
+#
+# PartOf= propagates stop/restart to this socket, so `systemctl restart
+# hunchen3.service` closed the kernel listener first and the new process
+# inherited nothing — measured as 2 x ECONNREFUSED plus one connection reset
+# per restart with a client looping on the old port, and 0 refusals without
+# the line. The socket must outlive the service: that is the whole mechanism
+# of the handoff (bin/hunchen3-upgrade swaps the binary under a listener that
+# never closes).
+
+[Socket]
+# Default HTTP port (override with systemctl edit hunchen3.socket or HUNCHEN3_PORT)
+ListenStream=8080
+# Retain a deep kernel backlog during binary replacement
+Backlog=1024
+NoDelay=true
+FreeBind=true
+# Kernel-level slow-client absorption: only hand a connection to the process
+# once the client has actually sent something (equivalent to
+# TCP_DEFER_ACCEPT). This complements src/limits.lisp, which gates in user
+# space with a deadline; together a silent client costs neither a thread nor a
+# poll slot in the acceptor until it speaks.
+DeferAcceptSec=5
+
+[Install]
+WantedBy=sockets.target

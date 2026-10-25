@@ -1,0 +1,9 @@
+node_modules/
+build/
+*.fasl
+*.port
+.*.swp
+.pi/
+\#*#
+*~
+.DS_Store

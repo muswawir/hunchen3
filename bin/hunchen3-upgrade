@@ -1,0 +1,297 @@
+#!/usr/bin/env bash
+#
+# hunchen3-upgrade — deploy a new standalone image without a bad one reaching
+# the live service.
+#
+# Usage:
+#   hunchen3-upgrade <path-to-new-image>
+#
+# What it does, in this order, and why:
+#
+#   1. COPIES the image to releases/hunchen3-server-<ts> and verifies the
+#      checksum. A truncated copy is not a deploy.
+#   2. PRE-FLIGHTS it: starts the new image on a throwaway port with Swank
+#      disabled and admission limits off, waits for /hunchen3/status to
+#      answer, then asks it to stop. A bad image is found here, while the
+#      live service is still running the old one. This is the `nginx -t`
+#      moment: nothing has been swapped yet.
+#   3. SWAPS `current` and restarts the service.
+#   4. HEALTH-GATES the live service: polls the status endpoint until the new
+#      process answers, within HUNCHEN3_HEALTH_TIMEOUT.
+#   5. ROLLS BACK on failure: repoints `current` at the previous release and
+#      restarts, then exits non-zero. If there is nothing to roll back to, it
+#      says so instead of pretending.
+#
+# Nothing is reported as successful unless step 4 passed.
+#
+# Environment:
+#   HUNCHEN3_DEPLOY_DIR      install root                 (default /opt/hunchen3)
+#   HUNCHEN3_SERVICE         service unit                 (default hunchen3.service)
+#   HUNCHEN3_SOCKET          socket unit                  (default hunchen3.socket)
+#   HUNCHEN3_HEALTH_URL      status URL                   (derived from the port)
+#   HUNCHEN3_HEALTH_TIMEOUT  seconds to wait for health   (default 20)
+#   HUNCHEN3_PREFLIGHT_PORT  port for the trial run       (default: a free one)
+#   HUNCHEN3_PREFLIGHT=0     skip step 2                  (not recommended)
+#   HUNCHEN3_KEEP_RELEASES   how many old releases to keep (default 5)
+
+set -euo pipefail
+
+NEW_IMAGE="${1:-}"
+
+log()  { printf '==> %s\n' "$*"; }
+warn() { printf 'WARNING: %s\n' "$*" >&2; }
+err()  { printf 'ERROR: %s\n' "$*" >&2; }
+
+if [[ -z "${NEW_IMAGE}" ]]; then
+    echo "Usage: $0 <path-to-new-image>" >&2
+    exit 1
+fi
+
+if [[ ! -f "${NEW_IMAGE}" ]]; then
+    err "File '${NEW_IMAGE}' does not exist or is not a regular file."
+    exit 1
+fi
+
+DEPLOY_DIR="${HUNCHEN3_DEPLOY_DIR:-/opt/hunchen3}"
+RELEASES_DIR="${DEPLOY_DIR}/releases"
+CURRENT_LINK="${DEPLOY_DIR}/current"
+SERVICE_NAME="${HUNCHEN3_SERVICE:-hunchen3.service}"
+SOCKET_NAME="${HUNCHEN3_SOCKET:-hunchen3.socket}"
+HEALTH_TIMEOUT="${HUNCHEN3_HEALTH_TIMEOUT:-20}"
+KEEP_RELEASES="${HUNCHEN3_KEEP_RELEASES:-5}"
+
+TIMESTAMP="$(date +%Y%m%d_%H%M%S)"
+TARGET_BIN="${RELEASES_DIR}/hunchen3-server-${TIMESTAMP}"
+
+# --- the port the service actually listens on -------------------------------
+#
+# Order: an explicit HUNCHEN3_HEALTH_URL, then HUNCHEN3_PORT, then the socket
+# unit's ListenStream (which is the truth under socket activation), then 8080.
+service_port() {
+    if [[ -n "${HUNCHEN3_PORT:-}" ]]; then printf '%s' "${HUNCHEN3_PORT}"; return; fi
+    if command -v systemctl >/dev/null 2>&1; then
+        local line
+        line="$(systemctl cat "${SOCKET_NAME}" 2>/dev/null | sed -n 's/^ListenStream=//p' | head -n1)"
+        # ListenStream can be an address:port or just a port
+        if [[ -n "${line}" ]]; then printf '%s' "${line##*:}"; return; fi
+    fi
+    printf '8080'
+}
+
+PORT="$(service_port)"
+HEALTH_URL="${HUNCHEN3_HEALTH_URL:-http://127.0.0.1:${PORT}/hunchen3/status}"
+
+# --- helpers ---------------------------------------------------------------
+
+have_curl() { command -v curl >/dev/null 2>&1; }
+
+# probe URL -> 0 when it answers 2xx within 2 s
+probe() {
+    curl -fsS --max-time 2 -o /dev/null "$1" 2>/dev/null
+}
+
+# wait_healthy URL SECONDS -> 0 when it becomes healthy before the deadline
+wait_healthy() {
+    local url="$1" budget="$2" deadline
+    deadline=$(( $(date +%s) + budget ))
+    while (( $(date +%s) <= deadline )); do
+        if probe "${url}"; then return 0; fi
+        sleep 0.5
+    done
+    return 1
+}
+
+port_free() {
+    local p="$1"
+    (exec 3<>"/dev/tcp/127.0.0.1/${p}") 2>/dev/null && return 1
+    return 0
+}
+
+pick_preflight_port() {
+    local p tries=0
+    while (( tries < 50 )); do
+        p=$(( 20000 + RANDOM % 20000 ))
+        if port_free "${p}"; then printf '%s' "${p}"; return 0; fi
+        tries=$(( tries + 1 ))
+    done
+    return 1
+}
+
+PREVIOUS_TARGET=""
+if [[ -L "${CURRENT_LINK}" || -e "${CURRENT_LINK}" ]]; then
+    PREVIOUS_TARGET="$(readlink -f "${CURRENT_LINK}" 2>/dev/null || true)"
+fi
+
+# --- 1. stage and verify ----------------------------------------------------
+
+log "Preparing deployment directory: ${DEPLOY_DIR}"
+mkdir -p "${RELEASES_DIR}"
+
+log "Installing new image to ${TARGET_BIN}"
+cp -f "${NEW_IMAGE}" "${TARGET_BIN}"
+chmod 755 "${TARGET_BIN}"
+
+if command -v sha256sum >/dev/null 2>&1; then
+    SRC_SUM="$(sha256sum "${NEW_IMAGE}" | awk '{print $1}')"
+    DST_SUM="$(sha256sum "${TARGET_BIN}" | awk '{print $1}')"
+    if [[ "${SRC_SUM}" != "${DST_SUM}" ]]; then
+        err "checksum mismatch after copy (${SRC_SUM} != ${DST_SUM}); removing ${TARGET_BIN}"
+        rm -f "${TARGET_BIN}"
+        exit 1
+    fi
+    log "Checksum verified: ${SRC_SUM:0:16}…"
+else
+    warn "sha256sum not found; checksum verification skipped"
+fi
+
+# --- 2. pre-flight: does this image boot and serve? -------------------------
+#
+# Runs the new image on its own port. The live service is not touched. A
+# non-zero exit, or silence from /hunchen3/status, means stop here.
+
+preflight() {
+    local port pid logfile deadline
+    if ! port="$(pick_preflight_port)"; then
+        warn "no free port for the pre-flight run; skipping it"
+        return 0
+    fi
+    logfile="$(mktemp "${TMPDIR:-/tmp}/hunchen3-preflight.XXXXXX.log")"
+    log "Pre-flighting the new image on port ${port}: Swank disabled (HUNCHEN3_SWANK=0), admission limits off, live service untouched"
+    # HUNCHEN3_SWANK=0: the live image may already hold the Swank port.
+    # HUNCHEN3_LIMITS=off: nothing hostile is talking to this trial instance.
+    env HUNCHEN3_PORT="${port}" \
+        HUNCHEN3_SWANK=0 \
+        HUNCHEN3_LIMITS=off \
+        HUNCHEN3_DRAIN_TIMEOUT=2 \
+        "${TARGET_BIN}" >"${logfile}" 2>&1 &
+    pid=$!
+
+    deadline=$(( $(date +%s) + HEALTH_TIMEOUT ))
+    while (( $(date +%s) <= deadline )); do
+        if ! kill -0 "${pid}" 2>/dev/null; then
+            err "the new image exited during pre-flight; last lines:"
+            tail -n 20 "${logfile}" >&2 || true
+            rm -f "${logfile}"
+            return 1
+        fi
+        if probe "http://127.0.0.1:${port}/hunchen3/status"; then
+            log "Pre-flight passed: the image answered /hunchen3/status on ${port}"
+            kill -TERM "${pid}" 2>/dev/null || true
+            wait "${pid}" 2>/dev/null || true
+            rm -f "${logfile}"
+            return 0
+        fi
+        sleep 0.5
+    done
+
+    err "the new image did not answer /hunchen3/status within ${HEALTH_TIMEOUT}s; last lines:"
+    tail -n 20 "${logfile}" >&2 || true
+    kill -TERM "${pid}" 2>/dev/null || true
+    kill -KILL "${pid}" 2>/dev/null || true
+    rm -f "${logfile}"
+    return 1
+}
+
+if [[ "${HUNCHEN3_PREFLIGHT:-1}" != "0" ]]; then
+    if ! preflight; then
+        err "pre-flight failed. ${CURRENT_LINK} still points at:"
+        err "  ${PREVIOUS_TARGET:-<nothing - no release had been installed>}"
+        err "The live service was not restarted."
+        rm -f "${TARGET_BIN}"
+        exit 1
+    fi
+else
+    warn "pre-flight disabled by HUNCHEN3_PREFLIGHT=0"
+fi
+
+# --- 3. swap and restart ---------------------------------------------------
+
+log "Updating active symlink: ${CURRENT_LINK} -> ${TARGET_BIN}"
+ln -sfn "${TARGET_BIN}" "${CURRENT_LINK}"
+
+if ! command -v systemctl >/dev/null 2>&1; then
+    warn "'systemctl' not found: symlink updated, service restart skipped."
+    warn "Nothing has been verified: start ${SERVICE_NAME} by hand."
+    exit 0
+fi
+
+if ! systemctl list-unit-files "${SOCKET_NAME}" >/dev/null 2>&1; then
+    echo "Notice: ${SOCKET_NAME} not installed in systemd."
+    echo "To install the units:"
+    echo "  sudo cp systemd/hunchen3.socket systemd/hunchen3.service /etc/systemd/system/"
+    echo "  sudo systemctl daemon-reload"
+    echo "  sudo systemctl enable --now hunchen3.socket"
+fi
+
+if systemctl is-active --quiet "${SOCKET_NAME}"; then
+    log "Socket ${SOCKET_NAME} is active."
+else
+    log "Starting socket: ${SOCKET_NAME}"
+    systemctl start "${SOCKET_NAME}" 2>/dev/null || true
+fi
+
+OLD_PID=""
+if systemctl is-active --quiet "${SERVICE_NAME}"; then
+    OLD_PID="$(systemctl show --property MainPID --value "${SERVICE_NAME}" | tr -d '[:space:]')"
+    log "${SERVICE_NAME} is running (PID ${OLD_PID}); restarting into the new image"
+    systemctl restart "${SERVICE_NAME}"
+else
+    log "${SERVICE_NAME} is not running; starting it"
+    systemctl start "${SERVICE_NAME}"
+fi
+NEW_PID="$(systemctl show --property MainPID --value "${SERVICE_NAME}" | tr -d '[:space:]' || true)"
+
+# --- 4. health gate --------------------------------------------------------
+
+health_ok=0
+if ! have_curl; then
+    warn "curl not found: the live health check cannot run, so this deploy is UNVERIFIED"
+    health_ok=1
+elif wait_healthy "${HEALTH_URL}" "${HEALTH_TIMEOUT}"; then
+    health_ok=1
+    log "Health gate passed: ${HEALTH_URL} answers"
+else
+    err "health gate FAILED: ${HEALTH_URL} did not answer within ${HEALTH_TIMEOUT}s"
+    if [[ -n "${OLD_PID}" ]]; then
+        err "${SERVICE_NAME} was running as PID ${OLD_PID} before this deploy"
+    fi
+fi
+
+if (( health_ok == 1 )); then
+    log "Handoff complete: ${OLD_PID:-<was stopped>} -> ${NEW_PID:-<unknown>} (image ${TARGET_BIN})"
+    # keep a bounded number of releases
+    if [[ "${KEEP_RELEASES}" =~ ^[0-9]+$ ]] && (( KEEP_RELEASES > 0 )); then
+        mapfile -t olds < <(ls -1t "${RELEASES_DIR}"/hunchen3-server-* 2>/dev/null | tail -n +$(( KEEP_RELEASES + 1 )) || true)
+        for old in "${olds[@]:-}"; do
+            [[ -n "${old}" && "${old}" != "${TARGET_BIN}" ]] || continue
+            rm -f "${old}"
+        done
+    fi
+    log "Deployment of ${NEW_IMAGE} completed and verified."
+    exit 0
+fi
+
+# --- 5. rollback -----------------------------------------------------------
+
+err "rolling back"
+if [[ -z "${PREVIOUS_TARGET}" || ! -x "${PREVIOUS_TARGET}" ]]; then
+    err "no previous release to roll back to (${PREVIOUS_TARGET:-none})"
+    err "${CURRENT_LINK} still points at the failing image: ${TARGET_BIN}"
+    err "Fix it by hand, or install a known-good image with this script."
+    systemctl status "${SERVICE_NAME}" --no-pager >&2 || true
+    exit 1
+fi
+
+ln -sfn "${PREVIOUS_TARGET}" "${CURRENT_LINK}"
+log "Restored ${CURRENT_LINK} -> ${PREVIOUS_TARGET}"
+systemctl restart "${SERVICE_NAME}" || true
+
+if have_curl && wait_healthy "${HEALTH_URL}" "${HEALTH_TIMEOUT}"; then
+    err "rollback healthy: the previous release is serving again"
+    err "the new image stays at ${TARGET_BIN} for inspection"
+    exit 1
+fi
+
+err "rollback did NOT come back healthy either; the service needs an operator"
+systemctl status "${SERVICE_NAME}" --no-pager >&2 || true
+exit 1

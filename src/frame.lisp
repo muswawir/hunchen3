@@ -1,0 +1,167 @@
+;;; frame.lisp — HTTP/2 frame encode/decode (RFC 9113 §6).
+;;; Wire format: 24-bit length | 8-bit type | 8-bit flags |
+;;; 1-bit R + 31-bit stream id | payload.
+(in-package #:hunchen3)
+
+(defconstant +frame-data+ 0)
+(defconstant +frame-headers+ 1)
+(defconstant +frame-priority+ 2)
+(defconstant +frame-rst-stream+ 3)
+(defconstant +frame-settings+ 4)
+(defconstant +frame-push-promise+ 5)
+(defconstant +frame-ping+ 6)
+(defconstant +frame-goaway+ 7)
+(defconstant +frame-window-update+ 8)
+(defconstant +frame-continuation+ 9)
+
+(defconstant +flag-ack+ #x1)
+(defconstant +flag-end-stream+ #x1)
+(defconstant +flag-end-headers+ #x4)
+(defconstant +flag-padded+ #x8)
+(defconstant +flag-priority+ #x20)
+
+(defconstant +h2-no-error+ 0)
+(defconstant +h2-protocol-error+ 1)
+(defconstant +h2-flow-control-error+ 3)
+(defconstant +h2-frame-size-error+ 6)
+(defconstant +h2-refused-stream+ 7)
+(defconstant +h2-cancel+ 8)
+
+(defconstant +h2-setting-header-table-size+ 1)
+(defconstant +h2-setting-enable-push+ 2)
+(defconstant +h2-setting-max-concurrent-streams+ 3)
+(defconstant +h2-setting-initial-window-size+ 4)
+(defconstant +h2-setting-max-frame-size+ 5)
+(defconstant +h2-setting-max-header-list-size+ 6)
+
+(defconstant +h2-default-window+ 65535)
+(defconstant +h2-default-max-frame+ 16384)
+(defconstant +h2-max-window+ 2147483647)
+
+(defstruct frame
+  (type 0 :type (integer 0 255))
+  (flags 0 :type (integer 0 255))
+  (stream-id 0 :type (integer 0 #x7fffffff))
+  (payload (make-array 0 :element-type '(unsigned-byte 8))
+           :type (simple-array (unsigned-byte 8) (*))))
+
+(define-condition frame-error (error)
+  ((message :initarg :message :reader frame-error-message))
+  (:report (lambda (c s) (format s "HTTP/2 frame error: ~a"
+                                (frame-error-message c)))))
+
+(defun read-u24 (stream)
+  (let ((b1 (read-byte stream)) (b2 (read-byte stream)) (b3 (read-byte stream)))
+    (+ (ash b1 16) (ash b2 8) b3)))
+
+(defun write-u24 (value stream)
+  (write-byte (ldb (byte 8 16) value) stream)
+  (write-byte (ldb (byte 8 8) value) stream)
+  (write-byte (ldb (byte 8 0) value) stream))
+
+(defun read-frame (stream)
+  "Read one 9-byte header with a single READ-SEQUENCE into a small
+   simple buffer (was: 7 generic READ-BYTE dispatches), then the
+   payload with one more read. Returns NIL on clean EOF when 0 bytes
+   have been read."
+  (declare (optimize (speed 3) (safety 1)))
+  (let ((hdr (make-array 9 :element-type '(unsigned-byte 8)))
+        (pos 0))
+    (declare (type ub8-vector hdr)
+             (type fixnum pos))
+    (loop while (< pos 9) do
+      (let ((got (read-sequence hdr stream :start pos)))
+        (declare (type fixnum got))
+        (when (zerop got)
+          (if (zerop pos)
+              (return-from read-frame nil)
+              (error 'frame-error :message "truncated frame header")))
+        (incf pos got)))
+    (let ((length (+ (ash (aref hdr 0) 16)
+                     (ash (aref hdr 1) 8)
+                     (aref hdr 2)))
+          (type (aref hdr 3))
+          (flags (aref hdr 4))
+          (sid-word (+ (ash (aref hdr 5) 24)
+                        (ash (aref hdr 6) 16)
+                        (ash (aref hdr 7) 8)
+                        (aref hdr 8))))
+      (declare (type fixnum length sid-word)
+               (type (unsigned-byte 8) type flags))
+      (when (logbitp 31 sid-word)
+        (error 'frame-error :message "reserved bit set on stream id"))
+      (let ((payload (make-array length :element-type '(unsigned-byte 8)))
+            (ppos 0))
+        (declare (type ub8-vector payload)
+                 (type fixnum ppos))
+        (loop while (< ppos length) do
+          (let ((pgot (read-sequence payload stream :start ppos)))
+            (declare (type fixnum pgot))
+            (when (zerop pgot)
+              (error 'frame-error :message "truncated frame payload"))
+            (incf ppos pgot)))
+        (make-frame :type type :flags flags
+                    :stream-id (ldb (byte 31 0) sid-word)
+                    :payload payload)))))
+
+(defun write-frame (frame stream)
+  "Single WRITE-SEQUENCE combining the 9-byte header and payload into
+   one contiguous buffer, avoiding split packet overhead."
+  (declare (optimize (speed 3) (safety 1)))
+  (let ((payload (frame-payload frame)))
+    (declare (type (simple-array (unsigned-byte 8) (*)) payload))
+    (let* ((len (length payload))
+           (sid (frame-stream-id frame))
+           (total (+ 9 len))
+           (buf (make-array total :element-type '(unsigned-byte 8))))
+      (declare (type (simple-array (unsigned-byte 8) (*)) buf)
+               (type fixnum len sid total))
+      (setf (aref buf 0) (ldb (byte 8 16) len)
+            (aref buf 1) (ldb (byte 8 8) len)
+            (aref buf 2) (ldb (byte 8 0) len)
+            (aref buf 3) (frame-type frame)
+            (aref buf 4) (frame-flags frame)
+            (aref buf 5) (ldb (byte 8 24) sid)
+            (aref buf 6) (ldb (byte 8 16) sid)
+            (aref buf 7) (ldb (byte 8 8) sid)
+            (aref buf 8) (ldb (byte 8 0) sid))
+      (unless (zerop len)
+        (replace buf payload :start1 9))
+      (write-sequence buf stream)))
+  (finish-output stream)
+  frame)
+
+(defun settings-frame (ack-p &rest id-value-pairs)
+  (let ((payload (make-array (* 6 (length id-value-pairs))
+                             :element-type '(unsigned-byte 8))))
+    (loop for (id value) on id-value-pairs by #'cddr
+          for i from 0 by 6 do
+            (setf (aref payload i) (ldb (byte 8 8) id)
+                  (aref payload (1+ i)) (ldb (byte 8 0) id)
+                  (aref payload (+ i 2)) (ldb (byte 8 24) value)
+                  (aref payload (+ i 3)) (ldb (byte 8 16) value)
+                  (aref payload (+ i 4)) (ldb (byte 8 8) value)
+                  (aref payload (+ i 5)) (ldb (byte 8 0) value)))
+    (make-frame :type +frame-settings+
+                :flags (if ack-p +flag-ack+ 0)
+                :stream-id 0 :payload payload)))
+
+(defun ping-frame (opaque &key (ack-p nil))
+  (make-frame :type +frame-ping+ :flags (if ack-p +flag-ack+ 0)
+              :stream-id 0 :payload (copy-seq opaque)))
+
+(defun goaway-frame (last-stream-id error-code &optional debug-data)
+  (let* ((debug (or debug-data #()))
+         (payload (make-array (+ 8 (length debug))
+                              :element-type '(unsigned-byte 8))))
+    (setf (aref payload 0) (ldb (byte 8 24) last-stream-id)
+          (aref payload 1) (ldb (byte 8 16) last-stream-id)
+          (aref payload 2) (ldb (byte 8 8) last-stream-id)
+          (aref payload 3) (ldb (byte 8 0) last-stream-id)
+          (aref payload 4) (ldb (byte 8 24) error-code)
+          (aref payload 5) (ldb (byte 8 16) error-code)
+          (aref payload 6) (ldb (byte 8 8) error-code)
+          (aref payload 7) (ldb (byte 8 0) error-code))
+    (replace payload debug :start1 8)
+    (make-frame :type +frame-goaway+ :flags 0
+                :stream-id 0 :payload payload)))

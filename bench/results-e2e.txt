@@ -1,0 +1,28 @@
+This is SBCL 2.6.8, an implementation of ANSI Common Lisp.
+More information about SBCL is available at <http://www.sbcl.org/>.
+
+SBCL is free software, provided as is, with absolutely no warranty.
+It is mostly in the public domain; some portions are provided under
+BSD-style licenses.  See the CREDITS and COPYING files in the
+distribution for more information.
+=== hunchen3 end-to-end request benchmarks (SBCL 2.6.8) ===
+taskmaster: ONE-THREAD-PER-CONNECTION-TASKMASTER
+h1-sequential | reqs=400 best=6557.3 req/s | us/op=152.5
+h1-concurrent-8 | reqs=400 best=13332.9 req/s | us/op=75.0
+[2026-10-24 12:50:55 [WARNING]] hunchen3: HTTP/2 frame error: truncated frame header
+[2026-10-24 12:50:56 [WARNING]] hunchen3: HTTP/2 frame error: truncated frame header
+[2026-10-24 12:50:56 [WARNING]] hunchen3: HTTP/2 frame error: truncated frame header
+h2-sequential | reqs=400 best=2666.6 req/s | us/op=375.0
+[2026-10-24 12:50:56 [WARNING]] hunchen3: HTTP/2 frame error: truncated frame header
+[2026-10-24 12:50:56 [WARNING]] hunchen3: HTTP/2 frame error: bad client connection preface
+[2026-10-24 12:50:56 [WARNING]] hunchen3: HTTP/2 frame error: truncated frame header
+[2026-10-24 12:50:56 [WARNING]] hunchen3: HTTP/2 frame error: truncated frame header
+[2026-10-24 12:50:56 [WARNING]] hunchen3: HTTP/2 frame error: truncated frame header
+h2-concurrent-8streams | reqs=400 best=4761.7 req/s | us/op=210.0
+[2026-10-24 12:50:56 [WARNING]] hunchen3: HTTP/2 frame error: truncated frame header
+[2026-10-24 12:50:56 [WARNING]] hunchen3: HTTP/2 frame error: bad client connection preface
+h3-ws-sequential/1conn | reqs=400 best=1470.6 req/s | us/op=680.0
+h3-ws-concurrent/8conn | reqs=400 best=3921.5 req/s | us/op=255.0
+h3-udp-sequential/1cli | reqs=400 best=1739.1 req/s | us/op=575.0
+h3-udp-concurrent/8threads-1cli | reqs=400 best=3053.4 req/s | us/op=327.5
+=== done ===

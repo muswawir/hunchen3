@@ -1,0 +1,47 @@
+This is SBCL 2.6.8, an implementation of ANSI Common Lisp.
+More information about SBCL is available at <http://www.sbcl.org/>.
+
+SBCL is free software, provided as is, with absolutely no warranty.
+It is mostly in the public domain; some portions are provided under
+BSD-style licenses.  See the CREDITS and COPYING files in the
+distribution for more information.
+To load "hunchen3":
+  Load 1 ASDF system:
+    hunchen3
+; Loading "hunchen3"
+..............................
+=== hunchen3基准 bench (SBCL 2.6.8) ===
+huffman-encode/300B | iters=3000 | total-ms=6.0 | us/op=2.000 | B/op=87.3
+huffman-decode/300B | iters=3000 | total-ms=22.0 | us/op=7.333 | B/op=458.0
+huffman-encoded-length | iters=10000 | total-ms=2.0 | us/op=0.200 | B/op=0.0
+hpack-encode-block/resp8 | iters=1000 | total-ms=24.0 | us/op=24.001 | B/op=4552.9
+hpack-encode/req8 | iters=1000 | total-ms=23.0 | us/op=23.000 | B/op=5367.3
+hpack-decode-block/req | iters=2000 | total-ms=52.0 | us/op=26.001 | B/op=3651.0
+hpack-encode-integer | iters=50000 | total-ms=3.0 | us/op=0.060 | B/op=47.8
+hpack-decode-integer | iters=50000 | total-ms=1.0 | us/op=0.020 | B/op=0.0
+frame-write+read/4K | iters=1000 | total-ms=326.0 | us/op=326.006 | B/op=21247.2
+quic-varint-enc+dec | iters=50000 | total-ms=3.0 | us/op=0.060 | B/op=31.5
+hkdf-expand-label/32 | iters=300 | total-ms=7.0 | us/op=23.333 | B/op=2837.5
+quic-seal/1200B | iters=300 | total-ms=7.0 | us/op=23.333 | B/op=5968.0
+quic-open/1200B | iters=300 | total-ms=6.0 | us/op=20.000 | B/op=6106.7
+quic-nonce | iters=20000 | total-ms=1.0 | us/op=0.050 | B/op=31.1
+quic-hp-mask | iters=2000 | total-ms=3.0 | us/op=1.500 | B/op=1194.7
+qpack-encode-block/resp8 | iters=1000 | total-ms=19.0 | us/op=19.002 | B/op=3242.5
+qpack-decode-block/resp8 | iters=1000 | total-ms=26.0 | us/op=26.001 | B/op=3471.5
+dechunk/1MB-64chunks | iters=10 | total-ms=346.0 | us/op=34600.500 | B/op=2081075.3
+normalize-host | iters=100000 | total-ms=14.0 | us/op=0.140 | B/op=95.9
+find-edge-site | iters=100000 | total-ms=20.0 | us/op=0.200 | B/op=0.0
+apex-redirect-target | iters=50000 | total-ms=36.0 | us/op=0.720 | B/op=127.8
+body-length-allowed-p | iters=100000 | total-ms=3.0 | us/op=0.030 | B/op=0.0
+tls-transcript-hash/2K | iters=500 | total-ms=24.0 | us/op=48.000 | B/op=912.2
+tls-x25519-shared | iters=200 | total-ms=373.0 | us/op=1865.040 | B/op=1280796.1
+base64url-decode/settings | iters=20000 | total-ms=13.0 | us/op=0.650 | B/op=47.5
+parse-h1-head | iters=20000 | total-ms=19.0 | us/op=0.950 | B/op=478.3
+h3-encode+split/200B | iters=20000 | total-ms=12.0 | us/op=0.600 | B/op=766.9
+ws-frame-encode/1K | iters=20000 | total-ms=285.0 | us/op=14.250 | B/op=2159.5
+ws-frame-decode/1K | iters=20000 | total-ms=715.0 | us/op=35.751 | B/op=1326.4
+ws-frame-decode/1K-unmasked | iters=20000 | total-ms=629.0 | us/op=31.451 | B/op=1261.2
+ws-base64-encode/64B | iters=20000 | total-ms=16.0 | us/op=0.800 | B/op=446.4
+ws-accept-key | iters=20000 | total-ms=135.0 | us/op=6.750 | B/op=1805.3
+qf-encode+decode-ack | iters=10000 | total-ms=3.0 | us/op=0.300 | B/op=203.1
+=== done ===

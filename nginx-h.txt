@@ -1,0 +1,159 @@
+nginx-h.txt — what Hunchentoot does not give us, and which of those nginx supplies
+================================================================================
+
+Everything below is a property the running system depends on, checked against
+deploy/nginx-deepreed, deploy/nginx-company, deploy/package/nginx-bootstrap.conf
+and the acceptor in server.lisp. It is a list of gaps, not a proposal:
+section 1 is what nginx does that Hunchentoot cannot do for us at all or only
+by writing infrastructure; section 2 is what nginx does that the app already
+does too (duplicated on purpose — those are not gaps).
+
+
+1. GENUINE GAPS — nginx is the only thing providing these
+---------------------------------------------------------
+
+1.1  HTTP/2
+     Hunchentoot is an HTTP/1.1 server: one request at a time per connection,
+     no header compression, no stream multiplexing. Every page here pulls
+     three JS bundles plus assets; over HTTP/2 that is one connection.
+     Ours: `listen 443 ssl http2` (nginx-deepreed:10, :59; nginx-company:21).
+     Cost to move: not possible in Hunchentoot. Would need a different server
+     or a front proxy, i.e. exactly what nginx is.
+
+1.2  TLS certificate reload without dropping connections
+     `nginx -s reload` swaps fullchain.pem/privkey.pem with zero downtime:
+     established connections finish on the old context.
+     Hunchentoot builds its SSL context when the acceptor starts. Renewal
+     therefore means stop/start of the acceptor, which kills every in-flight
+     SSE stream and chat turn (session-stream-* pins a worker per stream,
+     session.lisp:1260-1264), so "cert renewed" would become "server
+     restarted" every 60 days.
+     Ours: certbot deploy hook /etc/letsencrypt/renewal-hooks/deploy/
+     reload-nginx.sh + `systemctl reload nginx` (deploy/package/tls.sh:140-145).
+
+1.3  SNI / several certificates and hosts on one port
+     One Hunchentoot acceptor = one address, one port, one SSL context. Two
+     hostnames with their own TLS and their own config need two acceptors,
+     and even then each TLS handshake must land on the right one before the
+     Host header is read.
+     Ours: one certificate (four SANs) served for deepreed.com *and*
+     ninx.xyz by nginx, chosen by SNI (nginx-company:23-24).
+
+1.4  Per-site virtual hosting with independent configuration
+     deepreed.com -> 127.0.0.1:4242, ninx.xyz -> 127.0.0.1:4243 are separate
+     server blocks in separate files. A crash loop, heap spike or stuck
+     worker pool in one upstream does not answer the other hostname.
+     Hunchentoot can dispatch on the Host header, but TLS, headers, body
+     limits and branding would all be properties of one process.
+     Ours: deploy/nginx-deepreed + deploy/nginx-company, installed as
+     conffiles (sites-available/deepreed, sites-available/ninx.xyz).
+
+1.5  Connection absorption — handshakes, keep-alives, slow clients
+     Our acceptor is a fixed pool of 64 workers with a 1024-deep accept
+     queue that sheds load past it (server.lisp:991, :994, :1003-1004), and
+     an SSE subscriber holds a worker for the whole connection. Threads are
+     the scarce resource by design.
+     nginx accepts TLS handshakes, idle keep-alives, half-sent request lines
+     and slowloris trickles at near-zero per-connection cost. In-process,
+     each of those would occupy a worker or a queue slot in the same image
+     that must answer billing and chat requests.
+     Ours: the listener is bound to 127.0.0.1 (DEEPREED_BIND, server.lisp:1593),
+     so the internet only ever talks to nginx.
+
+1.6  Request-body normalization (chunked -> Content-Length)
+     The acceptor runs with :input-chunking-p nil (server.lisp:1603) and
+     answers 500 to a chunked request body: with chunking on, an
+     unknown-length body is read into an adjustable vector that grows until
+     the heap gives out. nginx accepts a chunked upload from the client and
+     forwards it with a Content-Length, so a chunked client is served
+     instead of refused.
+     (The app's own ceiling, *session-max-body-bytes* / DEEPREED_MAX_BODY_MB,
+     is the 413 gate; see 2.3.)
+
+1.7  Replacing a header the server itself emits, per host
+     nginx sets `Server: Deepreed v0.0.24` for the editor and
+     `Server: Ninx Server` for the company site and REPLACES whatever the
+     upstream sent (`more_set_headers`, requires
+     libnginx-mod-http-headers-more-filter; postinst writes
+     /etc/nginx/conf.d/deepreed-server-header.conf).
+     Hunchentoot's Server string (server-version) is one value for the whole
+     acceptor, so two brands on one box would need customised header
+     emission rather than configuration.
+
+1.8  Serving the ACME challenge before TLS exists
+     Chicken and egg: the :443 server block cannot load without
+     /etc/letsencrypt/live/<domain>/fullchain.pem, so the challenge needs a
+     :80-only site that serves the webroot. That is
+     deploy/package/nginx-bootstrap.conf, and tls.sh installs/removes it.
+     The app has no :80 handler and cannot serve a challenge for a
+     certificate it needs in order to start.
+
+1.9  Config validation and graceful reload
+     `nginx -t` before every reload (postinst:127) rejects a broken site file
+     instead of taking the site down; `reload-or-restart` applies it without
+     dropping connections. The Lisp equivalent is restarting the process
+     that holds live SSE streams and the FDB handle.
+
+1.10 Per-site socket limits and redirects at the edge
+     - client_max_body_size 64m for the editor (nginx-deepreed:17) and 1m for
+       the company site (nginx-company:29) so that site cannot be used to push
+       large bodies through the box;
+     - http:// and https://www -> https://apex in ONE hop (nginx-deepreed:7,
+       :64) instead of two round trips, and the same for ninx.xyz;
+     - proxy_connect/read/send timeouts set ABOVE the app's own deadlines
+       (300s vs a 240s turn deadline), so a failure surfaces as the app's
+       explanation rather than a bare 504.
+     All of it works while the app is down, restarting or mid-deploy.
+
+1.11 TLS policy and its upkeep
+     Protocol versions, ciphers, session handling: nginx ships defaults and
+     Ubuntu ships their security updates. In-process, those defaults become
+     cl+ssl/OpenSSL defaults that we would have to watch ourselves.
+
+
+2. NOT GAPS — nginx also does these, but the app already does them
+------------------------------------------------------------------
+
+2.1 Static assets.  The app embeds every asset and serves it with a content
+    hash (server.lisp *gzip-cache*, assets/); nginx is not a file server here
+    — no `root` for app files.
+
+2.2 Compression.  The app gzips with salza2 and caches per-process octets;
+    there is no `gzip` directive in our site files.
+
+2.3 Body ceiling.  The app enforces DEEPREED_MAX_BODY_MB and answers 413
+    from the announced Content-Length before any byte is read
+    (max-request-body-bytes / dispatch-body-gate, server.lisp). nginx's
+    64m is belt and braces, kept in step so nginx never answers first with
+    its own HTML error page.
+
+2.4 Client identity.  The app reads X-Real-IP / X-Forwarded-For as supplied
+    by nginx for rate limits and logs; without a proxy, hunchentoot's
+    remote-addr would be the true client instead — this one gets SIMPLER
+    without nginx, not harder.
+
+2.5 SSE buffering.  `proxy_buffering off` on the two streaming locations is
+    needed only *because* a proxy sits in between; the app also sends
+    X-Accel-Buffering: no so the behaviour survives a config regression.
+    With no proxy, a written frame is on the wire.
+
+2.6 Security headers on the company site (nosniff, Referrer-Policy,
+    X-Frame-Options) are add_header statements there; the app can set
+    response headers itself, those three are configuration not capability.
+
+
+3. THE TRADE IN THREE LINES
+---------------------------
+
+Removing nginx would delete real duplication (2.1-2.6: body cap, gzip,
+static, client IP, buffering) and would keep the hard parts (1.1-1.4, 1.7,
+1.8) unsolved or newly ours.
+
+What it would move INTO the process: TLS contexts and their renewal (1.2,
+1.3, 1.11), hostile-socket handling inside a 64-worker pool (1.5), chunked
+request framing (1.6), and the ability to reload config without killing live
+streams (1.9).
+
+Kept as is, nginx is the security-updated, connection-absorbing, TLS-swapping
+edge, and the app stays a plain-HTTP listener on loopback whose scarce
+resource (worker threads) is spent on requests, not on connections.

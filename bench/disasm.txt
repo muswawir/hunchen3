@@ -1,0 +1,3593 @@
+
+
+===== WS-ENCODE-FRAME =====
+; disassembly for HUNCHEN3::WS-ENCODE-FRAME
+; Size: 1336 bytes. Origin: #xB80114F80C                      ; HUNCHEN3::WS-ENCODE-FRAME
+; 80C:       4883EC10         SUB RSP, 16
+; 810:       488B7DF8         MOV RDI, [RBP-8]
+; 814:       B902000000       MOV ECX, 2
+; 819:       48892C24         MOV [RSP], RBP
+; 81D:       488BEC           MOV RBP, RSP
+; 820:       FF159A3C9CFE     CALL [RIP-23315302]             ; HUNCHEN3::WS-VALID-OPCODE-P
+; 826:       480F42E3         CMOVB RSP, RBX
+; 82A:       4C39E7           CMP RDI, R12                    ; NIL
+; 82D:       740E             JE L0
+; 82F:       4D8D5C2488       LEA R11, [R12-120]              ; T
+; 834:       4C39DF           CMP RDI, R11
+; 837:       0F85E9040000     JNE L29
+; 83D: L0:   4438E7           CMP DIL, R12B                   ; NIL
+; 840:       7525             JNE L1
+; 842:       4883EC10         SUB RSP, 16
+; 846:       488B3D3BFEFFFF   MOV RDI, [RIP-453]              ; "bad ws opcode ~a"
+; 84D:       488B75F8         MOV RSI, [RBP-8]
+; 851:       B904000000       MOV ECX, 4
+; 856:       48892C24         MOV [RSP], RBP
+; 85A:       488BEC           MOV RBP, RSP
+; 85D:       FF153D3C9CFE     CALL [RIP-23315395]             ; HUNCHEN3::WS-FAIL
+; 863:       480F42E3         CMOVB RSP, RBX
+; 867: L1:   4883EC10         SUB RSP, 16
+; 86B:       488B7DF8         MOV RDI, [RBP-8]
+; 86F:       B902000000       MOV ECX, 2
+; 874:       48892C24         MOV [RSP], RBP
+; 878:       488BEC           MOV RBP, RSP
+; 87B:       FF15373C9CFE     CALL [RIP-23315401]             ; HUNCHEN3::WS-CONTROL-OP-P
+; 881:       480F42E3         CMOVB RSP, RBX
+; 885:       4C39E7           CMP RDI, R12                    ; NIL
+; 888:       740E             JE L2
+; 88A:       4D8D5C2488       LEA R11, [R12-120]              ; T
+; 88F:       4C39DF           CMP RDI, R11
+; 892:       0F858B040000     JNE L28
+; 898: L2:   4438E7           CMP DIL, R12B                   ; NIL
+; 89B:       740A             JE L3
+; 89D:       4C3965E8         CMP [RBP-24], R12               ; NIL
+; 8A1:       0F8456040000     JE L27
+; 8A7: L3:   488B45F0         MOV RAX, [RBP-16]
+; 8AB:       488B50F9         MOV RDX, [RAX-7]
+; 8AF:       488BF2           MOV RSI, RDX
+; 8B2:       4C3965E0         CMP [RBP-32], R12               ; NIL
+; 8B6:       0F8438040000     JE L26
+; 8BC:       4C3965D8         CMP [RBP-40], R12               ; NIL
+; 8C0:       0F84FE030000     JE L25
+; 8C6: L4:   4881FA00000002   CMP RDX, 33554432
+; 8CD:       0F8FC3030000     JG L24
+; 8D3: L5:   4881FAFC000000   CMP RDX, 252
+; 8DA:       0F8C9D030000     JL L23
+; 8E0:       4881FA00000200   CMP RDX, 131072
+; 8E7:       0F8C77030000     JL L22
+; 8ED:       4C3965E0         CMP [RBP-32], R12               ; NIL
+; 8F1:       410F95C7         SETNE R15B
+; 8F5:       450FB6FF         MOVZX R15D, R15B
+; 8F9:       468D3CFD14000000 LEA R15D, [R15*8+20]
+; 901: L6:   4D8BCF           MOV R9, R15
+; 904:       4D8D1C17         LEA R11, [R15+RDX]
+; 908:       4C895DC8         MOV [RBP-56], R11
+; 90C:       488B45C8         MOV RAX, [RBP-56]
+; 910:       488945D0         MOV [RBP-48], RAX
+; 914:       488B45C8         MOV RAX, [RBP-56]
+; 918:       4C8BD8           MOV R11, RAX
+; 91B:       49C1EB2D         SHR R11, 45
+; 91F:       0F8538030000     JNE L21
+; 925:       488B45C8         MOV RAX, [RBP-56]
+; 929:       4883C00E         ADD RAX, 14
+; 92D:       48C1F803         SAR RAX, 3
+; 931:       4883E0FE         AND RAX, -2
+; 935:       488B4DC8         MOV RCX, [RBP-56]
+; 939:       4C8D04851F000000 LEA R8, [RAX*4+31]
+; 941:       4983E0F0         AND R8, -16
+; 945:       4D896D28         MOV [R13+40], R13               ; thread.pseudo-atomic-bits
+; 949:       4D8B5D70         MOV R11, [R13+112]              ; thread.mixed-tlab
+; 94D:       4D0FC1C3         XADD R11, R8
+; 951:       4D3B5D78         CMP R11, [R13+120]
+; 955:       0F87D0030000     JA L30
+; 95B:       4D895D70         MOV [R13+112], R11              ; thread.mixed-tlab
+; 95F: L7:   41C6009D         MOV BYTE PTR [R8], -99
+; 963:       49894808         MOV [R8+8], RCX
+; 967:       4180C80F         OR R8B, 15
+; 96B:       4D316D28         XOR [R13+40], R13               ; thread.pseudo-atomic-bits
+; 96F:       7402             JE L8
+; 971:       0F0B             UD2
+; 973: L8:   4D8BD0           MOV R10, R8
+; 976:       4881FAFC000000   CMP RDX, 252
+; 97D:       0F8CA6020000     JL L20
+; 983:       4881FA00000200   CMP RDX, 131072
+; 98A:       0F8C46020000     JL L19
+; 990:       4C3965E8         CMP [RBP-24], R12               ; NIL
+; 994:       0F95C0           SETNE AL
+; 997:       0FB6C0           MOVZX EAX, AL
+; 99A:       C1E008           SHL EAX, 8
+; 99D:       480B45F8         OR RAX, [RBP-8]
+; 9A1:       48D1F8           SAR RAX, 1
+; 9A4:       41884001         MOV [R8+1], AL
+; 9A8:       4C3965E0         CMP [RBP-32], R12               ; NIL
+; 9AC:       B8FE010000       MOV EAX, 510
+; 9B1:       41BBFE000000     MOV R11D, 254
+; 9B7:       410F44C3         CMOVE EAX, R11D
+; 9BB:       48D1F8           SAR RAX, 1
+; 9BE:       41884002         MOV [R8+2], AL
+; 9C2:       41C6400300       MOV BYTE PTR [R8+3], 0
+; 9C7:       41C6400400       MOV BYTE PTR [R8+4], 0
+; 9CC:       41C6400500       MOV BYTE PTR [R8+5], 0
+; 9D1:       41C6400600       MOV BYTE PTR [R8+6], 0
+; 9D6:       488BC2           MOV RAX, RDX
+; 9D9:       48C1F818         SAR RAX, 24
+; 9DD:       25FE010000       AND EAX, 510
+; 9E2:       48D1F8           SAR RAX, 1
+; 9E5:       41884007         MOV [R8+7], AL
+; 9E9:       8BC2             MOV EAX, EDX
+; 9EB:       C1E810           SHR EAX, 16
+; 9EE:       25FE010000       AND EAX, 510
+; 9F3:       48D1F8           SAR RAX, 1
+; 9F6:       41884008         MOV [R8+8], AL
+; 9FA:       8BC2             MOV EAX, EDX
+; 9FC:       C1E808           SHR EAX, 8
+; 9FF:       25FE010000       AND EAX, 510
+; A04:       48D1F8           SAR RAX, 1
+; A07:       41884009         MOV [R8+9], AL
+; A0B:       8BC2             MOV EAX, EDX
+; A0D:       25FE010000       AND EAX, 510
+; A12:       48D1F8           SAR RAX, 1
+; A15:       4188400A         MOV [R8+10], AL
+; A19: L9:   488BC2           MOV RAX, RDX
+; A1C:       48D1F8           SAR RAX, 1
+; A1F:       4885C0           TEST RAX, RAX
+; A22:       0F8550010000     JNE L18
+; A28: L10:  4C3965E0         CMP [RBP-32], R12               ; NIL
+; A2C:       7506             JNE L12
+; A2E: L11:  498BFA           MOV RDI, R10
+; A31:       C9               LEAVE
+; A32:       F8               CLC
+; A33:       C3               RET
+; A34: L12:  488B45D8         MOV RAX, [RBP-40]
+; A38:       4C8D58F1         LEA R11, [RAX-15]
+; A3C:       41F6C30F         TEST R11B, 15
+; A40:       0F852B010000     JNE L17
+; A46:       41803B9D         CMP BYTE PTR [R11], -99
+; A4A:       0F8521010000     JNE L17
+; A50:       4C8B4DD8         MOV R9, [RBP-40]
+; A54:       4D8D77F8         LEA R14, [R15-8]
+; A58:       498BCE           MOV RCX, R14
+; A5B:       48D1F9           SAR RCX, 1
+; A5E:       4883F9FE         CMP RCX, -2
+; A62:       0F84FF000000     JE L16
+; A68:       498BC6           MOV RAX, R14
+; A6B:       498B48F9         MOV RCX, [R8-7]
+; A6F:       4C8BC1           MOV R8, RCX
+; A72:       488B55D8         MOV RDX, [RBP-40]
+; A76:       488B52F9         MOV RDX, [RDX-7]
+; A7A:       488BD9           MOV RBX, RCX
+; A7D:       4829C3           SUB RBX, RAX
+; A80:       4839DA           CMP RDX, RBX
+; A83:       480F4CDA         CMOVL RBX, RDX
+; A87:       48895DF8         MOV [RBP-8], RBX
+; A8B:       4839C8           CMP RAX, RCX
+; A8E:       0F8FB9000000     JG L15
+; A94:       4C897DA8         MOV [RBP-88], R15
+; A98:       4C8955B8         MOV [RBP-72], R10
+; A9C:       4C894DE8         MOV [RBP-24], R9
+; AA0:       488D5C24F0       LEA RBX, [RSP-16]
+; AA5:       4883EC28         SUB RSP, 40
+; AA9:       498BF9           MOV RDI, R9
+; AAC:       31F6             XOR ESI, ESI
+; AAE:       498BD2           MOV RDX, R10
+; AB1:       4C8973F0         MOV [RBX-16], R14
+; AB5:       488B45F8         MOV RAX, [RBP-8]
+; AB9:       488943E8         MOV [RBX-24], RAX
+; ABD:       B90A000000       MOV ECX, 10
+; AC2:       48892B           MOV [RBX], RBP
+; AC5:       488BEB           MOV RBP, RBX
+; AC8:       FF157A189BFE     CALL [RIP-23390086]             ; SB-KERNEL:UB8-BASH-COPY
+; ACE:       4C8B4DE8         MOV R9, [RBP-24]
+; AD2:       4C8B55B8         MOV R10, [RBP-72]
+; AD6:       4C8B7DA8         MOV R15, [RBP-88]
+; ADA:       498BDF           MOV RBX, R15
+; ADD:       31D2             XOR EDX, EDX
+; ADF:       483B5DC8         CMP RBX, [RBP-56]
+; AE3:       7C0F             JL L14
+; AE5:       E944FFFFFF       JMP L11
+; AEA:       660F1F440000     NOP
+; AF0: L13:  4883C202         ADD RDX, 2
+; AF4: L14:  488B45F0         MOV RAX, [RBP-16]
+; AF8:       483B50F9         CMP RDX, [RAX-7]
+; AFC:       0F833A020000     JAE L31
+; B02:       488BC2           MOV RAX, RDX
+; B05:       48D1F8           SAR RAX, 1
+; B08:       488B4DF0         MOV RCX, [RBP-16]
+; B0C:       0FB64C0101       MOVZX ECX, BYTE PTR [RCX+RAX+1]
+; B11:       D1E1             SHL ECX, 1
+; B13:       8BC2             MOV EAX, EDX
+; B15:       83E006           AND EAX, 6
+; B18:       493B41F9         CMP RAX, [R9-7]
+; B1C:       0F831E020000     JAE L32
+; B22:       48D1F8           SAR RAX, 1
+; B25:       410FB6440101     MOVZX EAX, BYTE PTR [R9+RAX+1]
+; B2B:       D1E0             SHL EAX, 1
+; B2D:       4831C1           XOR RCX, RAX
+; B30:       488BC3           MOV RAX, RBX
+; B33:       48D1F8           SAR RAX, 1
+; B36:       48D1F9           SAR RCX, 1
+; B39:       41884C0201       MOV [R10+RAX+1], CL
+; B3E:       4883C302         ADD RBX, 2
+; B42:       483B5DD0         CMP RBX, [RBP-48]
+; B46:       7CA8             JL L13
+; B48:       E9E1FEFFFF       JMP L11
+; B4D: L15:  4883EC10         SUB RSP, 16
+; B51:       498BFA           MOV RDI, R10
+; B54:       498BF6           MOV RSI, R14
+; B57:       498BD0           MOV RDX, R8
+; B5A:       48892C24         MOV [RSP], RBP
+; B5E:       488BEC           MOV RBP, RSP
+; B61:       FF1569169BFE     CALL [RIP-23390615]             ; SB-INT:SEQUENCE-BOUNDING-INDICES-BAD-ERROR
+; B67: L16:  48C7C0FCFFFFFF   MOV RAX, -4
+; B6E:       CC86             INT3 134                        ; OBJECT-NOT-INDEX-ERROR
+; B70:       01               BYTE #X01                       ; RAX(a)
+; B71: L17:  488B45D8         MOV RAX, [RBP-40]
+; B75:       CC43             INT3 67                         ; OBJECT-NOT-SIMPLE-ARRAY-UNSIGNED-BYTE-8-ERROR
+; B77:       00               BYTE #X00                       ; RAX(d)
+; B78: L18:  498B48F9         MOV RCX, [R8-7]
+; B7C:       488B45F0         MOV RAX, [RBP-16]
+; B80:       488B40F9         MOV RAX, [RAX-7]
+; B84:       4C29F9           SUB RCX, R15
+; B87:       4839C8           CMP RAX, RCX
+; B8A:       480F4CC8         CMOVL RCX, RAX
+; B8E:       4C8955B8         MOV [RBP-72], R10
+; B92:       4C8945B0         MOV [RBP-80], R8
+; B96:       4C897DA8         MOV [RBP-88], R15
+; B9A:       488D5C24F0       LEA RBX, [RSP-16]
+; B9F:       4883EC28         SUB RSP, 40
+; BA3:       488B7DF0         MOV RDI, [RBP-16]
+; BA7:       31F6             XOR ESI, ESI
+; BA9:       498BD2           MOV RDX, R10
+; BAC:       4C894BF0         MOV [RBX-16], R9
+; BB0:       48894BE8         MOV [RBX-24], RCX
+; BB4:       B90A000000       MOV ECX, 10
+; BB9:       48892B           MOV [RBX], RBP
+; BBC:       488BEB           MOV RBP, RBX
+; BBF:       FF1583179BFE     CALL [RIP-23390333]             ; SB-KERNEL:UB8-BASH-COPY
+; BC5:       4C8B7DA8         MOV R15, [RBP-88]
+; BC9:       4C8B45B0         MOV R8, [RBP-80]
+; BCD:       4C8B55B8         MOV R10, [RBP-72]
+; BD1:       E952FEFFFF       JMP L10
+; BD6: L19:  4C3965E8         CMP [RBP-24], R12               ; NIL
+; BDA:       0F95C0           SETNE AL
+; BDD:       0FB6C0           MOVZX EAX, AL
+; BE0:       C1E008           SHL EAX, 8
+; BE3:       480B45F8         OR RAX, [RBP-8]
+; BE7:       48D1F8           SAR RAX, 1
+; BEA:       41884001         MOV [R8+1], AL
+; BEE:       4C3965E0         CMP [RBP-32], R12               ; NIL
+; BF2:       B8FC010000       MOV EAX, 508
+; BF7:       41BBFC000000     MOV R11D, 252
+; BFD:       410F44C3         CMOVE EAX, R11D
+; C01:       48D1F8           SAR RAX, 1
+; C04:       41884002         MOV [R8+2], AL
+; C08:       488BC2           MOV RAX, RDX
+; C0B:       48C1F808         SAR RAX, 8
+; C0F:       48D1F8           SAR RAX, 1
+; C12:       41884003         MOV [R8+3], AL
+; C16:       8BC2             MOV EAX, EDX
+; C18:       25FE010000       AND EAX, 510
+; C1D:       48D1F8           SAR RAX, 1
+; C20:       41884004         MOV [R8+4], AL
+; C24:       E9F0FDFFFF       JMP L9
+; C29: L20:  4C3965E8         CMP [RBP-24], R12               ; NIL
+; C2D:       0F95C0           SETNE AL
+; C30:       0FB6C0           MOVZX EAX, AL
+; C33:       C1E008           SHL EAX, 8
+; C36:       480B45F8         OR RAX, [RBP-8]
+; C3A:       48D1F8           SAR RAX, 1
+; C3D:       41884001         MOV [R8+1], AL
+; C41:       4C3965E0         CMP [RBP-32], R12               ; NIL
+; C45:       0F95C0           SETNE AL
+; C48:       0FB6C0           MOVZX EAX, AL
+; C4B:       C1E008           SHL EAX, 8
+; C4E:       4809D0           OR RAX, RDX
+; C51:       48D1F8           SAR RAX, 1
+; C54:       41884002         MOV [R8+2], AL
+; C58:       E9BCFDFFFF       JMP L9
+; C5D: L21:  488B45C8         MOV RAX, [RBP-56]
+; C61:       CCB1             INT3 177                        ; OBJECT-NOT-INDEX-OR-LIST-ERROR
+; C63:       01               BYTE #X01                       ; RAX(a)
+; C64: L22:  4C3965E0         CMP [RBP-32], R12               ; NIL
+; C68:       410F95C7         SETNE R15B
+; C6C:       450FB6FF         MOVZX R15D, R15B
+; C70:       468D3CFD08000000 LEA R15D, [R15*8+8]
+; C78:       E984FCFFFF       JMP L6
+; C7D: L23:  4C3965E0         CMP [RBP-32], R12               ; NIL
+; C81:       410F95C7         SETNE R15B
+; C85:       450FB6FF         MOVZX R15D, R15B
+; C89:       468D3CFD04000000 LEA R15D, [R15*8+4]
+; C91:       E96BFCFFFF       JMP L6
+; C96: L24:  488955C0         MOV [RBP-64], RDX
+; C9A:       4883EC10         SUB RSP, 16
+; C9E:       488B3DEBF9FFFF   MOV RDI, [RIP-1557]             ; "ws frame payload ~a exceeds cap"
+; CA5:       B904000000       MOV ECX, 4
+; CAA:       48892C24         MOV [RSP], RBP
+; CAE:       488BEC           MOV RBP, RSP
+; CB1:       FF15E9379CFE     CALL [RIP-23316503]             ; HUNCHEN3::WS-FAIL
+; CB7:       480F42E3         CMOVB RSP, RBX
+; CBB:       488B55C0         MOV RDX, [RBP-64]
+; CBF:       E90FFCFFFF       JMP L5
+; CC4: L25:  488975D0         MOV [RBP-48], RSI
+; CC8:       488955C0         MOV [RBP-64], RDX
+; CCC:       4883EC10         SUB RSP, 16
+; CD0:       31C9             XOR ECX, ECX
+; CD2:       48892C24         MOV [RSP], RBP
+; CD6:       488BEC           MOV RBP, RSP
+; CD9:       FF15D1379CFE     CALL [RIP-23316527]             ; HUNCHEN3::WS-RANDOM-MASK-KEY
+; CDF:       480F42E3         CMOVB RSP, RBX
+; CE3:       488B55C0         MOV RDX, [RBP-64]
+; CE7:       488B75D0         MOV RSI, [RBP-48]
+; CEB:       48897DD8         MOV [RBP-40], RDI
+; CEF:       E9D2FBFFFF       JMP L4
+; CF4: L26:  4C8965D8         MOV [RBP-40], R12               ; NIL
+; CF8:       E9C9FBFFFF       JMP L4
+; CFD: L27:  4883EC10         SUB RSP, 16
+; D01:       488B3D90F9FFFF   MOV RDI, [RIP-1648]             ; "fragmented ws control frame"
+; D08:       B902000000       MOV ECX, 2
+; D0D:       48892C24         MOV [RSP], RBP
+; D11:       488BEC           MOV RBP, RSP
+; D14:       FF1586379CFE     CALL [RIP-23316602]             ; HUNCHEN3::WS-FAIL
+; D1A:       480F42E3         CMOVB RSP, RBX
+; D1E:       E984FBFFFF       JMP L3
+; D23: L28:  CCA1             INT3 161                        ; OBJECT-NOT-BOOLEAN-ERROR
+; D25:       1C               BYTE #X1C                       ; RDI(d)
+; D26: L29:  CCA1             INT3 161                        ; OBJECT-NOT-BOOLEAN-ERROR
+; D28:       1C               BYTE #X1C                       ; RDI(d)
+; D29:       CC0F             INT3 15                         ; Invalid argument count trap
+; D2B: L30:  4D29C3           SUB R11, R8
+; D2E:       4153             PUSH R11
+; D30:       E85B08EBFE       CALL #xB800000590               ; SB-VM::ALLOC-TRAMP
+; D35:       4158             POP R8
+; D37:       E923FCFFFF       JMP L7
+; D3C: L31:  CC24             INT3 36                         ; INVALID-VECTOR-INDEX-ERROR
+; D3E:       00               BYTE #X00                       ; RAX(d)
+; D3F:       09               BYTE #X09                       ; RDX(a)
+; D40: L32:  CC24             INT3 36                         ; INVALID-VECTOR-INDEX-ERROR
+; D42:       24               BYTE #X24                       ; R9(d)
+; D43:       01               BYTE #X01                       ; RAX(a)
+
+
+===== WS-READ-FRAME =====
+; disassembly for HUNCHEN3::WS-READ-FRAME
+; Size: 1586 bytes. Origin: #xB80114FF68                      ; HUNCHEN3::WS-READ-FRAME
+; 4FF68:       4883EC10         SUB RSP, 16
+; 4FF6C:       488B7DF8         MOV RDI, [RBP-8]
+; 4FF70:       BE04000000       MOV ESI, 4
+; 4FF75:       B904000000       MOV ECX, 4
+; 4FF7A:       48892C24         MOV [RSP], RBP
+; 4FF7E:       488BEC           MOV RBP, RSP
+; 4FF81:       FF1541359CFE     CALL [RIP-23317183]           ; HUNCHEN3::WS-READ-EXACTLY
+; 4FF87:       480F42E3         CMOVB RSP, RBX
+; 4FF8B:       4C8D47F1         LEA R8, [RDI-15]
+; 4FF8F:       41F6C00F         TEST R8B, 15
+; 4FF93:       0F8590050000     JNE L36
+; 4FF99:       4180389D         CMP BYTE PTR [R8], -99
+; 4FF9D:       0F8586050000     JNE L36
+; 4FFA3:       48837FF900       CMP QWORD PTR [RDI-7], 0
+; 4FFA8:       0F8680050000     JBE L37
+; 4FFAE:       0FB64701         MOVZX EAX, BYTE PTR [RDI+1]
+; 4FFB2:       D1E0             SHL EAX, 1
+; 4FFB4:       48837FF902       CMP QWORD PTR [RDI-7], 2
+; 4FFB9:       0F8676050000     JBE L38
+; 4FFBF:       0FB64F02         MOVZX ECX, BYTE PTR [RDI+2]
+; 4FFC3:       D1E1             SHL ECX, 1
+; 4FFC5:       A900010000       TEST EAX, 256
+; 4FFCA:       498D542488       LEA RDX, [R12-120]            ; T
+; 4FFCF:       490F44D4         CMOVE RDX, R12                ; NIL
+; 4FFD3:       488955E0         MOV [RBP-32], RDX
+; 4FFD7:       488955E8         MOV [RBP-24], RDX
+; 4FFDB:       8BD0             MOV EDX, EAX
+; 4FFDD:       83E21E           AND EDX, 30
+; 4FFE0:       488955D0         MOV [RBP-48], RDX
+; 4FFE4:       488955D8         MOV [RBP-40], RDX
+; 4FFE8:       F7C100010000     TEST ECX, 256
+; 4FFEE:       498D542488       LEA RDX, [R12-120]            ; T
+; 4FFF3:       490F44D4         CMOVE RDX, R12                ; NIL
+; 4FFF7:       488955C8         MOV [RBP-56], RDX
+; 4FFFB:       0FB6C9           MOVZX ECX, CL
+; 4FFFE:       48894DC0         MOV [RBP-64], RCX
+; 50002:       A8E0             TEST AL, -32
+; 50004:       0F85F9040000     JNE L35
+; 5000A: L0:   4883EC10         SUB RSP, 16
+; 5000E:       488B7DD8         MOV RDI, [RBP-40]
+; 50012:       B902000000       MOV ECX, 2
+; 50017:       48892C24         MOV [RSP], RBP
+; 5001B:       488BEC           MOV RBP, RSP
+; 5001E:       FF159C349CFE     CALL [RIP-23317348]           ; HUNCHEN3::WS-VALID-OPCODE-P
+; 50024:       480F42E3         CMOVB RSP, RBX
+; 50028:       4C39E7           CMP RDI, R12                  ; NIL
+; 5002B:       740E             JE L1
+; 5002D:       4D8D442488       LEA R8, [R12-120]             ; T
+; 50032:       4C39C7           CMP RDI, R8
+; 50035:       0F85C5040000     JNE L34
+; 5003B: L1:   4438E7           CMP DIL, R12B                 ; NIL
+; 5003E:       7525             JNE L2
+; 50040:       4883EC10         SUB RSP, 16
+; 50044:       488B3DA5FEFFFF   MOV RDI, [RIP-347]            ; "bad ws opcode ~a"
+; 5004B:       488B75D8         MOV RSI, [RBP-40]
+; 5004F:       B904000000       MOV ECX, 4
+; 50054:       48892C24         MOV [RSP], RBP
+; 50058:       488BEC           MOV RBP, RSP
+; 5005B:       FF153F349CFE     CALL [RIP-23317441]           ; HUNCHEN3::WS-FAIL
+; 50061:       480F42E3         CMOVB RSP, RBX
+; 50065: L2:   4883EC10         SUB RSP, 16
+; 50069:       488B7DD8         MOV RDI, [RBP-40]
+; 5006D:       B902000000       MOV ECX, 2
+; 50072:       48892C24         MOV [RSP], RBP
+; 50076:       488BEC           MOV RBP, RSP
+; 50079:       FF1539349CFE     CALL [RIP-23317447]           ; HUNCHEN3::WS-CONTROL-OP-P
+; 5007F:       480F42E3         CMOVB RSP, RBX
+; 50083:       4C39E7           CMP RDI, R12                  ; NIL
+; 50086:       740E             JE L3
+; 50088:       4D8D442488       LEA R8, [R12-120]             ; T
+; 5008D:       4C39C7           CMP RDI, R8
+; 50090:       0F8567040000     JNE L33
+; 50096: L3:   4438E7           CMP DIL, R12B                 ; NIL
+; 50099:       740A             JE L4
+; 5009B:       443865E0         CMP [RBP-32], R12B            ; NIL
+; 5009F:       0F8432040000     JE L32
+; 500A5: L4:   4883EC10         SUB RSP, 16
+; 500A9:       488B7DD8         MOV RDI, [RBP-40]
+; 500AD:       B902000000       MOV ECX, 2
+; 500B2:       48892C24         MOV [RSP], RBP
+; 500B6:       488BEC           MOV RBP, RSP
+; 500B9:       FF15F9339CFE     CALL [RIP-23317511]           ; HUNCHEN3::WS-CONTROL-OP-P
+; 500BF:       480F42E3         CMOVB RSP, RBX
+; 500C3:       4C39E7           CMP RDI, R12                  ; NIL
+; 500C6:       740E             JE L5
+; 500C8:       4D8D442488       LEA R8, [R12-120]             ; T
+; 500CD:       4C39C7           CMP RDI, R8
+; 500D0:       0F85FE030000     JNE L31
+; 500D6: L5:   4438E7           CMP DIL, R12B                 ; NIL
+; 500D9:       742A             JE L6
+; 500DB:       817DC0FA000000   CMP DWORD PTR [RBP-64], 250
+; 500E2:       7E21             JLE L6
+; 500E4:       4883EC10         SUB RSP, 16
+; 500E8:       488B3D09FEFFFF   MOV RDI, [RIP-503]            ; "ws control payload exceeds 125 bytes"
+; 500EF:       B902000000       MOV ECX, 2
+; 500F4:       48892C24         MOV [RSP], RBP
+; 500F8:       488BEC           MOV RBP, RSP
+; 500FB:       FF159F339CFE     CALL [RIP-23317601]           ; HUNCHEN3::WS-FAIL
+; 50101:       480F42E3         CMOVB RSP, RBX
+; 50105: L6:   443865C8         CMP [RBP-56], R12B            ; NIL
+; 50109:       498D442488       LEA RAX, [R12-120]            ; T
+; 5010E:       490F44C4         CMOVE RAX, R12                ; NIL
+; 50112:       483B45F0         CMP RAX, [RBP-16]
+; 50116:       0F8583030000     JNE L30
+; 5011C: L7:   488B4DC0         MOV RCX, [RBP-64]
+; 50120:       48D1F9           SAR RCX, 1
+; 50123:       4883F97E         CMP RCX, 126
+; 50127:       0F8559030000     JNE L29
+; 5012D:       B804000000       MOV EAX, 4
+; 50132: L8:   488BF0           MOV RSI, RAX
+; 50135:       48D1F8           SAR RAX, 1
+; 50138:       4885C0           TEST RAX, RAX
+; 5013B:       0F85DC010000     JNE L23
+; 50141:       488B55C0         MOV RDX, [RBP-64]
+; 50145: L9:   488955F0         MOV [RBP-16], RDX
+; 50149:       488B4DC0         MOV RCX, [RBP-64]
+; 5014D:       48D1F9           SAR RCX, 1
+; 50150:       4883F97E         CMP RCX, 126
+; 50154:       0F84B5010000     JE L22
+; 5015A: L10:  488B4DC0         MOV RCX, [RBP-64]
+; 5015E:       48D1F9           SAR RCX, 1
+; 50161:       4883F97F         CMP RCX, 127
+; 50165:       750D             JNE L11
+; 50167:       4881FA00000200   CMP RDX, 131072
+; 5016E:       0F8C6D010000     JL L21
+; 50174: L11:  4881FA00000002   CMP RDX, 33554432
+; 5017B:       0F8F2D010000     JG L20
+; 50181: L12:  443865C8         CMP [RBP-56], R12B            ; NIL
+; 50185:       0F95C0           SETNE AL
+; 50188:       0FB6C0           MOVZX EAX, AL
+; 5018B:       C1E003           SHL EAX, 3
+; 5018E:       488955B8         MOV [RBP-72], RDX
+; 50192:       4C8BC8           MOV R9, RAX
+; 50195:       4C894DC0         MOV [RBP-64], R9
+; 50199:       488D3410         LEA RSI, [RAX+RDX]
+; 5019D:       4883EC10         SUB RSP, 16
+; 501A1:       488B7DF8         MOV RDI, [RBP-8]
+; 501A5:       B904000000       MOV ECX, 4
+; 501AA:       48892C24         MOV [RSP], RBP
+; 501AE:       488BEC           MOV RBP, RSP
+; 501B1:       FF1511339CFE     CALL [RIP-23317743]           ; HUNCHEN3::WS-READ-EXACTLY
+; 501B7:       480F42E3         CMOVB RSP, RBX
+; 501BB:       488B55B8         MOV RDX, [RBP-72]
+; 501BF:       4C8B4DC0         MOV R9, [RBP-64]
+; 501C3:       4C8D47F1         LEA R8, [RDI-15]
+; 501C7:       41F6C00F         TEST R8B, 15
+; 501CB:       0F85DA000000     JNE L19
+; 501D1:       4180389D         CMP BYTE PTR [R8], -99
+; 501D5:       0F85D0000000     JNE L19
+; 501DB:       488BDF           MOV RBX, RDI
+; 501DE:       443865C8         CMP [RBP-56], R12B            ; NIL
+; 501E2:       751A             JNE L14
+; 501E4:       488B45D0         MOV RAX, [RBP-48]
+; 501E8:       488B75E0         MOV RSI, [RBP-32]
+; 501EC:       488BD7           MOV RDX, RDI
+; 501EF: L13:  488BF8           MOV RDI, RAX
+; 501F2:       488D5D10         LEA RBX, [RBP+16]
+; 501F6:       B906000000       MOV ECX, 6
+; 501FB:       F9               STC
+; 501FC:       C9               LEAVE
+; 501FD:       C3               RET
+; 501FE: L14:  488D420E         LEA RAX, [RDX+14]
+; 50202:       48C1F803         SAR RAX, 3
+; 50206:       4883E0FE         AND RAX, -2
+; 5020A:       488D3C851F000000 LEA RDI, [RAX*4+31]
+; 50212:       4883E7F0         AND RDI, -16
+; 50216:       4D896D28         MOV [R13+40], R13             ; thread.pseudo-atomic-bits
+; 5021A:       4D8B4570         MOV R8, [R13+112]             ; thread.mixed-tlab
+; 5021E:       490FC1F8         XADD R8, RDI
+; 50222:       4D3B4578         CMP R8, [R13+120]
+; 50226:       0F8710030000     JA L39
+; 5022C:       4D894570         MOV [R13+112], R8             ; thread.mixed-tlab
+; 50230: L15:  C6079D           MOV BYTE PTR [RDI], -99
+; 50233:       48895708         MOV [RDI+8], RDX
+; 50237:       4080CF0F         OR DIL, 15
+; 5023B:       4D316D28         XOR [R13+40], R13             ; thread.pseudo-atomic-bits
+; 5023F:       7402             JE L16
+; 50241:       0F0B             UD2
+; 50243: L16:  31D2             XOR EDX, EDX
+; 50245:       EB4E             JMP L18
+; 50247:       660F1F840000000000 NOP
+; 50250: L17:  498D0411         LEA RAX, [R9+RDX]
+; 50254:       483B43F9         CMP RAX, [RBX-7]
+; 50258:       0F83EE020000     JAE L40
+; 5025E:       48D1F8           SAR RAX, 1
+; 50261:       0FB64C0301       MOVZX ECX, BYTE PTR [RBX+RAX+1]
+; 50266:       D1E1             SHL ECX, 1
+; 50268:       8BC2             MOV EAX, EDX
+; 5026A:       83E006           AND EAX, 6
+; 5026D:       483B43F9         CMP RAX, [RBX-7]
+; 50271:       0F83D9020000     JAE L41
+; 50277:       48D1F8           SAR RAX, 1
+; 5027A:       0FB6440301       MOVZX EAX, BYTE PTR [RBX+RAX+1]
+; 5027F:       D1E0             SHL EAX, 1
+; 50281:       4831C1           XOR RCX, RAX
+; 50284:       488BC2           MOV RAX, RDX
+; 50287:       48D1F8           SAR RAX, 1
+; 5028A:       48D1F9           SAR RCX, 1
+; 5028D:       884C0701         MOV [RDI+RAX+1], CL
+; 50291:       4883C202         ADD RDX, 2
+; 50295: L18:  483B55F0         CMP RDX, [RBP-16]
+; 50299:       7CB5             JL L17
+; 5029B:       488B45D8         MOV RAX, [RBP-40]
+; 5029F:       488B75E8         MOV RSI, [RBP-24]
+; 502A3:       488BD7           MOV RDX, RDI
+; 502A6:       E944FFFFFF       JMP L13
+; 502AB: L19:  CC43             INT3 67                       ; OBJECT-NOT-SIMPLE-ARRAY-UNSIGNED-BYTE-8-ERROR
+; 502AD:       1C               BYTE #X1C                     ; RDI(d)
+; 502AE: L20:  488955B8         MOV [RBP-72], RDX
+; 502B2:       4883EC10         SUB RSP, 16
+; 502B6:       488B3D43FCFFFF   MOV RDI, [RIP-957]            ; "ws message exceeds ~a bytes"
+; 502BD:       BE00000002       MOV ESI, 33554432
+; 502C2:       B904000000       MOV ECX, 4
+; 502C7:       48892C24         MOV [RSP], RBP
+; 502CB:       488BEC           MOV RBP, RSP
+; 502CE:       FF15CC319CFE     CALL [RIP-23318068]           ; HUNCHEN3::WS-FAIL
+; 502D4:       480F42E3         CMOVB RSP, RBX
+; 502D8:       488B55B8         MOV RDX, [RBP-72]
+; 502DC:       E9A0FEFFFF       JMP L12
+; 502E1: L21:  488955B8         MOV [RBP-72], RDX
+; 502E5:       4883EC10         SUB RSP, 16
+; 502E9:       488B3D18FCFFFF   MOV RDI, [RIP-1000]           ; "non-minimal ws length encoding"
+; 502F0:       B902000000       MOV ECX, 2
+; 502F5:       48892C24         MOV [RSP], RBP
+; 502F9:       488BEC           MOV RBP, RSP
+; 502FC:       FF159E319CFE     CALL [RIP-23318114]           ; HUNCHEN3::WS-FAIL
+; 50302:       480F42E3         CMOVB RSP, RBX
+; 50306:       488B55B8         MOV RDX, [RBP-72]
+; 5030A:       E965FEFFFF       JMP L11
+; 5030F: L22:  4881FAFC000000   CMP RDX, 252
+; 50316:       7CC9             JL L21
+; 50318:       E93DFEFFFF       JMP L10
+; 5031D: L23:  4883EC10         SUB RSP, 16
+; 50321:       488B7DF8         MOV RDI, [RBP-8]
+; 50325:       B904000000       MOV ECX, 4
+; 5032A:       48892C24         MOV [RSP], RBP
+; 5032E:       488BEC           MOV RBP, RSP
+; 50331:       FF1591319CFE     CALL [RIP-23318127]           ; HUNCHEN3::WS-READ-EXACTLY
+; 50337:       480F42E3         CMOVB RSP, RBX
+; 5033B:       488BD7           MOV RDX, RDI
+; 5033E:       4C8D42F1         LEA R8, [RDX-15]
+; 50342:       41F6C00F         TEST R8B, 15
+; 50346:       0F8537010000     JNE L28
+; 5034C:       4180389D         CMP BYTE PTR [R8], -99
+; 50350:       0F852D010000     JNE L28
+; 50356:       488B4DC0         MOV RCX, [RBP-64]
+; 5035A:       48D1F9           SAR RCX, 1
+; 5035D:       4883F97E         CMP RCX, 126
+; 50361:       0F84ED000000     JE L27
+; 50367:       48837AF900       CMP QWORD PTR [RDX-7], 0
+; 5036C:       0F86E2010000     JBE L42
+; 50372:       0FB64201         MOVZX EAX, BYTE PTR [RDX+1]
+; 50376:       4885C0           TEST RAX, RAX
+; 50379:       0F8488000000     JE L26
+; 5037F: L24:  488955F0         MOV [RBP-16], RDX
+; 50383:       4883EC10         SUB RSP, 16
+; 50387:       488B3D82FBFFFF   MOV RDI, [RIP-1150]           ; "ws 64-bit length too large"
+; 5038E:       B902000000       MOV ECX, 2
+; 50393:       48892C24         MOV [RSP], RBP
+; 50397:       488BEC           MOV RBP, RSP
+; 5039A:       FF1500319CFE     CALL [RIP-23318272]           ; HUNCHEN3::WS-FAIL
+; 503A0:       480F42E3         CMOVB RSP, RBX
+; 503A4:       488B55F0         MOV RDX, [RBP-16]
+; 503A8: L25:  48837AF908       CMP QWORD PTR [RDX-7], 8
+; 503AD:       0F86A8010000     JBE L43
+; 503B3:       0FB64A05         MOVZX ECX, BYTE PTR [RDX+5]
+; 503B7:       D1E1             SHL ECX, 1
+; 503B9:       48C1E118         SHL RCX, 24
+; 503BD:       48837AF90A       CMP QWORD PTR [RDX-7], 10
+; 503C2:       0F869A010000     JBE L44
+; 503C8:       0FB64206         MOVZX EAX, BYTE PTR [RDX+6]
+; 503CC:       D1E0             SHL EAX, 1
+; 503CE:       48C1E010         SHL RAX, 16
+; 503D2:       4801C1           ADD RCX, RAX
+; 503D5:       48837AF90C       CMP QWORD PTR [RDX-7], 12
+; 503DA:       0F8689010000     JBE L45
+; 503E0:       0FB64207         MOVZX EAX, BYTE PTR [RDX+7]
+; 503E4:       D1E0             SHL EAX, 1
+; 503E6:       48C1E008         SHL RAX, 8
+; 503EA:       4801C8           ADD RAX, RCX
+; 503ED:       48837AF90E       CMP QWORD PTR [RDX-7], 14
+; 503F2:       0F8678010000     JBE L46
+; 503F8:       0FB64A08         MOVZX ECX, BYTE PTR [RDX+8]
+; 503FC:       D1E1             SHL ECX, 1
+; 503FE:       488D1408         LEA RDX, [RAX+RCX]
+; 50402:       E93EFDFFFF       JMP L9
+; 50407: L26:  48837AF902       CMP QWORD PTR [RDX-7], 2
+; 5040C:       0F8665010000     JBE L47
+; 50412:       0FB64202         MOVZX EAX, BYTE PTR [RDX+2]
+; 50416:       4885C0           TEST RAX, RAX
+; 50419:       0F8560FFFFFF     JNE L24
+; 5041F:       48837AF904       CMP QWORD PTR [RDX-7], 4
+; 50424:       0F8654010000     JBE L48
+; 5042A:       0FB64203         MOVZX EAX, BYTE PTR [RDX+3]
+; 5042E:       4885C0           TEST RAX, RAX
+; 50431:       0F8548FFFFFF     JNE L24
+; 50437:       48837AF906       CMP QWORD PTR [RDX-7], 6
+; 5043C:       0F8643010000     JBE L49
+; 50442:       0FB64204         MOVZX EAX, BYTE PTR [RDX+4]
+; 50446:       4885C0           TEST RAX, RAX
+; 50449:       0F8459FFFFFF     JE L25
+; 5044F:       E92BFFFFFF       JMP L24
+; 50454: L27:  48837AF900       CMP QWORD PTR [RDX-7], 0
+; 50459:       0F862D010000     JBE L50
+; 5045F:       0FB64201         MOVZX EAX, BYTE PTR [RDX+1]
+; 50463:       D1E0             SHL EAX, 1
+; 50465:       48C1E008         SHL RAX, 8
+; 50469:       48837AF902       CMP QWORD PTR [RDX-7], 2
+; 5046E:       0F861F010000     JBE L51
+; 50474:       0FB64A02         MOVZX ECX, BYTE PTR [RDX+2]
+; 50478:       D1E1             SHL ECX, 1
+; 5047A:       488D1408         LEA RDX, [RAX+RCX]
+; 5047E:       E9C2FCFFFF       JMP L9
+; 50483: L28:  CC43             INT3 67                       ; OBJECT-NOT-SIMPLE-ARRAY-UNSIGNED-BYTE-8-ERROR
+; 50485:       08               BYTE #X08                     ; RDX(d)
+; 50486: L29:  488B4DC0         MOV RCX, [RBP-64]
+; 5048A:       48D1F9           SAR RCX, 1
+; 5048D:       4883F97F         CMP RCX, 127
+; 50491:       0F94C0           SETE AL
+; 50494:       0FB6C0           MOVZX EAX, AL
+; 50497:       C1E004           SHL EAX, 4
+; 5049A:       E993FCFFFF       JMP L8
+; 5049F: L30:  4C3965F0         CMP [RBP-16], R12             ; NIL
+; 504A3:       488B056EFAFFFF   MOV RAX, [RIP-1426]           ; "ws server frame arrived masked"
+; 504AA:       488B3D6FFAFFFF   MOV RDI, [RIP-1425]           ; "ws client frame arrived unmasked"
+; 504B1:       480F44F8         CMOVE RDI, RAX
+; 504B5:       4883EC10         SUB RSP, 16
+; 504B9:       B902000000       MOV ECX, 2
+; 504BE:       48892C24         MOV [RSP], RBP
+; 504C2:       488BEC           MOV RBP, RSP
+; 504C5:       FF15D52F9CFE     CALL [RIP-23318571]           ; HUNCHEN3::WS-FAIL
+; 504CB:       480F42E3         CMOVB RSP, RBX
+; 504CF:       E948FCFFFF       JMP L7
+; 504D4: L31:  CCA1             INT3 161                      ; OBJECT-NOT-BOOLEAN-ERROR
+; 504D6:       1C               BYTE #X1C                     ; RDI(d)
+; 504D7: L32:  4883EC10         SUB RSP, 16
+; 504DB:       488B3D46FAFFFF   MOV RDI, [RIP-1466]           ; "fragmented ws control frame"
+; 504E2:       B902000000       MOV ECX, 2
+; 504E7:       48892C24         MOV [RSP], RBP
+; 504EB:       488BEC           MOV RBP, RSP
+; 504EE:       FF15AC2F9CFE     CALL [RIP-23318612]           ; HUNCHEN3::WS-FAIL
+; 504F4:       480F42E3         CMOVB RSP, RBX
+; 504F8:       E9A8FBFFFF       JMP L4
+; 504FD: L33:  CCA1             INT3 161                      ; OBJECT-NOT-BOOLEAN-ERROR
+; 504FF:       1C               BYTE #X1C                     ; RDI(d)
+; 50500: L34:  CCA1             INT3 161                      ; OBJECT-NOT-BOOLEAN-ERROR
+; 50502:       1C               BYTE #X1C                     ; RDI(d)
+; 50503: L35:  4883EC10         SUB RSP, 16
+; 50507:       488B3D22FAFFFF   MOV RDI, [RIP-1502]           ; "ws RSV bits set (no extensions negotiated)"
+; 5050E:       B902000000       MOV ECX, 2
+; 50513:       48892C24         MOV [RSP], RBP
+; 50517:       488BEC           MOV RBP, RSP
+; 5051A:       FF15802F9CFE     CALL [RIP-23318656]           ; HUNCHEN3::WS-FAIL
+; 50520:       480F42E3         CMOVB RSP, RBX
+; 50524:       E9E1FAFFFF       JMP L0
+; 50529: L36:  CC43             INT3 67                       ; OBJECT-NOT-SIMPLE-ARRAY-UNSIGNED-BYTE-8-ERROR
+; 5052B:       1C               BYTE #X1C                     ; RDI(d)
+; 5052C:       CC0F             INT3 15                       ; Invalid argument count trap
+; 5052E: L37:  CC24             INT3 36                       ; INVALID-VECTOR-INDEX-ERROR
+; 50530:       1C               BYTE #X1C                     ; RDI(d)
+; 50531:       81808004         BYTE #X81, #X80, #X80, #X04   ; 0
+; 50535: L38:  CC24             INT3 36                       ; INVALID-VECTOR-INDEX-ERROR
+; 50537:       1C               BYTE #X1C                     ; RDI(d)
+; 50538:       85808004         BYTE #X85, #X80, #X80, #X04   ; 1
+; 5053C: L39:  4929F8           SUB R8, RDI
+; 5053F:       4150             PUSH R8
+; 50541:       E84A00EBFE       CALL #xB800000590             ; SB-VM::ALLOC-TRAMP
+; 50546:       5F               POP RDI
+; 50547:       E9E4FCFFFF       JMP L15
+; 5054C: L40:  CC24             INT3 36                       ; INVALID-VECTOR-INDEX-ERROR
+; 5054E:       0C               BYTE #X0C                     ; RBX(d)
+; 5054F:       01               BYTE #X01                     ; RAX(a)
+; 50550: L41:  CC24             INT3 36                       ; INVALID-VECTOR-INDEX-ERROR
+; 50552:       0C               BYTE #X0C                     ; RBX(d)
+; 50553:       01               BYTE #X01                     ; RAX(a)
+; 50554: L42:  CC24             INT3 36                       ; INVALID-VECTOR-INDEX-ERROR
+; 50556:       08               BYTE #X08                     ; RDX(d)
+; 50557:       81808004         BYTE #X81, #X80, #X80, #X04   ; 0
+; 5055B: L43:  CC24             INT3 36                       ; INVALID-VECTOR-INDEX-ERROR
+; 5055D:       08               BYTE #X08                     ; RDX(d)
+; 5055E:       91808004         BYTE #X91, #X80, #X80, #X04   ; 4
+; 50562: L44:  CC24             INT3 36                       ; INVALID-VECTOR-INDEX-ERROR
+; 50564:       08               BYTE #X08                     ; RDX(d)
+; 50565:       95808004         BYTE #X95, #X80, #X80, #X04   ; 5
+; 50569: L45:  CC24             INT3 36                       ; INVALID-VECTOR-INDEX-ERROR
+; 5056B:       08               BYTE #X08                     ; RDX(d)
+; 5056C:       99808004         BYTE #X99, #X80, #X80, #X04   ; 6
+; 50570: L46:  CC24             INT3 36                       ; INVALID-VECTOR-INDEX-ERROR
+; 50572:       08               BYTE #X08                     ; RDX(d)
+; 50573:       9D808004         BYTE #X9D, #X80, #X80, #X04   ; 7
+; 50577: L47:  CC24             INT3 36                       ; INVALID-VECTOR-INDEX-ERROR
+; 50579:       08               BYTE #X08                     ; RDX(d)
+; 5057A:       85808004         BYTE #X85, #X80, #X80, #X04   ; 1
+; 5057E: L48:  CC24             INT3 36                       ; INVALID-VECTOR-INDEX-ERROR
+; 50580:       08               BYTE #X08                     ; RDX(d)
+; 50581:       89808004         BYTE #X89, #X80, #X80, #X04   ; 2
+; 50585: L49:  CC24             INT3 36                       ; INVALID-VECTOR-INDEX-ERROR
+; 50587:       08               BYTE #X08                     ; RDX(d)
+; 50588:       8D808004         BYTE #X8D, #X80, #X80, #X04   ; 3
+; 5058C: L50:  CC24             INT3 36                       ; INVALID-VECTOR-INDEX-ERROR
+; 5058E:       08               BYTE #X08                     ; RDX(d)
+; 5058F:       81808004         BYTE #X81, #X80, #X80, #X04   ; 0
+; 50593: L51:  CC24             INT3 36                       ; INVALID-VECTOR-INDEX-ERROR
+; 50595:       08               BYTE #X08                     ; RDX(d)
+; 50596:       85808004         BYTE #X85, #X80, #X80, #X04   ; 1
+
+
+===== WS-READ-EXACTLY =====
+; disassembly for HUNCHEN3::WS-READ-EXACTLY
+; Size: 260 bytes. Origin: #xB80114FDC4                       ; HUNCHEN3::WS-READ-EXACTLY
+; DC4:       488B75F0         MOV RSI, [RBP-16]
+; DC8:       488D460E         LEA RAX, [RSI+14]
+; DCC:       48C1F803         SAR RAX, 3
+; DD0:       4883E0FE         AND RAX, -2
+; DD4:       488D0C851F000000 LEA RCX, [RAX*4+31]
+; DDC:       4883E1F0         AND RCX, -16
+; DE0:       4D896D28         MOV [R13+40], R13               ; thread.pseudo-atomic-bits
+; DE4:       4D8B4570         MOV R8, [R13+112]               ; thread.mixed-tlab
+; DE8:       490FC1C8         XADD R8, RCX
+; DEC:       4D3B4578         CMP R8, [R13+120]
+; DF0:       0F87C2000000     JA L6
+; DF6:       4D894570         MOV [R13+112], R8               ; thread.mixed-tlab
+; DFA: L0:   C6019D           MOV BYTE PTR [RCX], -99
+; DFD:       48897108         MOV [RCX+8], RSI
+; E01:       80C90F           OR CL, 15
+; E04:       4D316D28         XOR [R13+40], R13               ; thread.pseudo-atomic-bits
+; E08:       7402             JE L1
+; E0A:       0F0B             UD2
+; E0C: L1:   48894DE8         MOV [RBP-24], RCX
+; E10:       4531C9           XOR R9D, R9D
+; E13:       EB5E             JMP L4
+; E15:       660F1F440000     NOP
+; E1B:       0F1F440000       NOP
+; E20: L2:   4C894DD8         MOV [RBP-40], R9
+; E24:       498BC1           MOV RAX, R9
+; E27:       488D5C24F0       LEA RBX, [RSP-16]
+; E2C:       4883EC20         SUB RSP, 32
+; E30:       488B7DE8         MOV RDI, [RBP-24]
+; E34:       488B75F8         MOV RSI, [RBP-8]
+; E38:       BAFFD30150       MOV EDX, #x5001D3FF             ; ':START
+; E3D:       488943F0         MOV [RBX-16], RAX
+; E41:       B908000000       MOV ECX, 8
+; E46:       48892B           MOV [RBX], RBP
+; E49:       488BEB           MOV RBP, RBX
+; E4C:       FF1596209BFE     CALL [RIP-23388010]             ; READ-SEQUENCE
+; E52:       4C8B4DD8         MOV R9, [RBP-40]
+; E56:       488BD7           MOV RDX, RDI
+; E59:       498BC1           MOV RAX, R9
+; E5C:       4829C2           SUB RDX, RAX
+; E5F:       488BFA           MOV RDI, RDX
+; E62:       48D1FF           SAR RDI, 1
+; E65:       4885FF           TEST RDI, RDI
+; E68:       7419             JE L5
+; E6A: L3:   498BC1           MOV RAX, R9
+; E6D:       4801D0           ADD RAX, RDX
+; E70:       4C8BC8           MOV R9, RAX
+; E73: L4:   488B75F0         MOV RSI, [RBP-16]
+; E77:       4939F1           CMP R9, RSI
+; E7A:       7CA4             JL L2
+; E7C:       488B7DE8         MOV RDI, [RBP-24]
+; E80:       C9               LEAVE
+; E81:       F8               CLC
+; E82:       C3               RET
+; E83: L5:   488955E0         MOV [RBP-32], RDX
+; E87:       4C894DD8         MOV [RBP-40], R9
+; E8B:       4883EC10         SUB RSP, 16
+; E8F:       488B3DE2FEFFFF   MOV RDI, [RIP-286]              ; "truncated ws frame"
+; E96:       B902000000       MOV ECX, 2
+; E9B:       48892C24         MOV [RSP], RBP
+; E9F:       488BEC           MOV RBP, RSP
+; EA2:       FF15F8359CFE     CALL [RIP-23317000]             ; HUNCHEN3::WS-FAIL
+; EA8:       480F42E3         CMOVB RSP, RBX
+; EAC:       4C8B4DD8         MOV R9, [RBP-40]
+; EB0:       488B55E0         MOV RDX, [RBP-32]
+; EB4:       EBB4             JMP L3
+; EB6:       CC0F             INT3 15                         ; Invalid argument count trap
+; EB8: L6:   4929C8           SUB R8, RCX
+; EBB:       4150             PUSH R8
+; EBD:       E8CE06EBFE       CALL #xB800000590               ; SB-VM::ALLOC-TRAMP
+; EC2:       59               POP RCX
+; EC3:       E932FFFFFF       JMP L0
+
+
+===== HUFFMAN-ENCODE =====
+; disassembly for HUNCHEN3:HUFFMAN-ENCODE
+; Size: 641 bytes. Origin: #xB8010FE147                       ; HUNCHEN3:HUFFMAN-ENCODE
+; 147:       4883EC10         SUB RSP, 16
+; 14B:       488B7DF8         MOV RDI, [RBP-8]
+; 14F:       B902000000       MOV ECX, 2
+; 154:       48892C24         MOV [RSP], RBP
+; 158:       488BEC           MOV RBP, RSP
+; 15B:       FF15F748A1FE     CALL [RIP-22984457]             ; HUNCHEN3::HUFFMAN-ENCODED-LENGTH
+; 161:       480F42E3         CMOVB RSP, RBX
+; 165:       40F6C701         TEST DIL, 1
+; 169:       0F8536020000     JNE L10
+; 16F:       48D1FF           SAR RDI, 1
+; 172:       488D4707         LEA RAX, [RDI+7]
+; 176:       48C1F803         SAR RAX, 3
+; 17A:       488BD0           MOV RDX, RAX
+; 17D:       48C1EA2C         SHR RDX, 44
+; 181:       0F851B020000     JNE L9
+; 187:       48D1E0           SHL RAX, 1
+; 18A:       488D480E         LEA RCX, [RAX+14]
+; 18E:       48C1F903         SAR RCX, 3
+; 192:       4883E1FE         AND RCX, -2
+; 196:       4C8D1C8D1F000000 LEA R11, [RCX*4+31]
+; 19E:       4983E3F0         AND R11, -16
+; 1A2:       4D896D28         MOV [R13+40], R13               ; thread.pseudo-atomic-bits
+; 1A6:       498B5570         MOV RDX, [R13+112]              ; thread.mixed-tlab
+; 1AA:       4C0FC1DA         XADD RDX, R11
+; 1AE:       493B5578         CMP RDX, [R13+120]
+; 1B2:       0F87F2010000     JA L11
+; 1B8:       49895570         MOV [R13+112], RDX              ; thread.mixed-tlab
+; 1BC: L0:   41C6039D         MOV BYTE PTR [R11], -99
+; 1C0:       49894308         MOV [R11+8], RAX
+; 1C4:       4180CB0F         OR R11B, 15
+; 1C8:       4D316D28         XOR [R13+40], R13               ; thread.pseudo-atomic-bits
+; 1CC:       7402             JE L1
+; 1CE:       0F0B             UD2
+; 1D0: L1:   31DB             XOR EBX, EBX
+; 1D2:       4531C0           XOR R8D, R8D
+; 1D5:       4531C9           XOR R9D, R9D
+; 1D8:       4531D2           XOR R10D, R10D
+; 1DB:       488B45F8         MOV RAX, [RBP-8]
+; 1DF:       488B40F9         MOV RAX, [RAX-7]
+; 1E3:       488945F0         MOV [RBP-16], RAX
+; 1E7:       E94D010000       JMP L5
+; 1EC:       0F1F4000         NOP
+; 1F0: L2:   4C894DD8         MOV [RBP-40], R9
+; 1F4:       4C895DD0         MOV [RBP-48], R11
+; 1F8:       4C8945C8         MOV [RBP-56], R8
+; 1FC:       498BC2           MOV RAX, R10
+; 1FF:       48D1F8           SAR RAX, 1
+; 202:       488B4DF8         MOV RCX, [RBP-8]
+; 206:       0FB6440101       MOVZX EAX, BYTE PTR [RCX+RAX+1]
+; 20B:       4983C202         ADD R10, 2
+; 20F:       4C8955E8         MOV [RBP-24], R10
+; 213:       488B15D6FEFFFF   MOV RDX, [RIP-298]              ; 'HUNCHEN3::+HUFFMAN-CODE-BITS+
+; 21A:       8B4AF5           MOV ECX, [RDX-11]
+; 21D:       4A8B0C29         MOV RCX, [RCX+R13]
+; 221:       4883F9FF         CMP RCX, -1
+; 225:       480F444A01       CMOVE RCX, [RDX+1]
+; 22A:       80F909           CMP CL, 9
+; 22D:       0F8487010000     JE L12
+; 233:       4C8B74C101       MOV R14, [RCX+RAX*8+1]
+; 238:       4C8975C0         MOV [RBP-64], R14
+; 23C:       488B15B5FEFFFF   MOV RDX, [RIP-331]              ; 'HUNCHEN3::+HUFFMAN-CODE-LENS+
+; 243:       8B4AF5           MOV ECX, [RDX-11]
+; 246:       4A8B0C29         MOV RCX, [RCX+R13]
+; 24A:       4883F9FF         CMP RCX, -1
+; 24E:       480F444A01       CMOVE RCX, [RDX+1]
+; 253:       80F909           CMP CL, 9
+; 256:       0F8461010000     JE L13
+; 25C:       440FB67C0101     MOVZX R15D, BYTE PTR [RCX+RAX+1]
+; 262:       41D1E7           SHL R15D, 1
+; 265:       4C897DE0         MOV [RBP-32], R15
+; 269:       498BF7           MOV RSI, R15
+; 26C:       488BFB           MOV RDI, RBX
+; 26F:       4883EC10         SUB RSP, 16
+; 273:       B904000000       MOV ECX, 4
+; 278:       48892C24         MOV [RSP], RBP
+; 27C:       488BEC           MOV RBP, RSP
+; 27F:       FF15E31FA0FE     CALL [RIP-23060509]             ; ASH
+; 285:       4C8B75C0         MOV R14, [RBP-64]
+; 289:       4883EC10         SUB RSP, 16
+; 28D:       498BF6           MOV RSI, R14
+; 290:       48892C24         MOV [RSP], RBP
+; 294:       488BEC           MOV RBP, RSP
+; 297:       FF150321A0FE     CALL [RIP-23060221]             ; SB-KERNEL:TWO-ARG-IOR
+; 29D:       4C8B45C8         MOV R8, [RBP-56]
+; 2A1:       4C8B5DD0         MOV R11, [RBP-48]
+; 2A5:       4C8B4DD8         MOV R9, [RBP-40]
+; 2A9:       4C8B7DE0         MOV R15, [RBP-32]
+; 2AD:       4C8B55E8         MOV R10, [RBP-24]
+; 2B1:       40F6C701         TEST DIL, 1
+; 2B5:       0F85E4000000     JNE L8
+; 2BB:       488BDF           MOV RBX, RDI
+; 2BE:       498BC0           MOV RAX, R8
+; 2C1:       4C01F8           ADD RAX, R15
+; 2C4:       4C8BC0           MOV R8, RAX
+; 2C7:       EB4A             JMP L4
+; 2C9:       0F1F8000000000   NOP
+; 2D0: L3:   498BC0           MOV RAX, R8
+; 2D3:       4883C0F0         ADD RAX, -16
+; 2D7:       4C8BC0           MOV R8, RAX
+; 2DA:       483D80000000     CMP RAX, 128
+; 2E0:       B97E000000       MOV ECX, 126
+; 2E5:       480F4CC8         CMOVL RCX, RAX
+; 2E9:       48D1F9           SAR RCX, 1
+; 2EC:       488BC3           MOV RAX, RBX
+; 2EF:       48D3F8           SAR RAX, CL
+; 2F2:       25FE010000       AND EAX, 510
+; 2F7:       4D3B4BF9         CMP R9, [R11-7]
+; 2FB:       0F83BF000000     JAE L14
+; 301:       498BC9           MOV RCX, R9
+; 304:       48D1F9           SAR RCX, 1
+; 307:       48D1F8           SAR RAX, 1
+; 30A:       4188440B01       MOV [R11+RCX+1], AL
+; 30F:       4983C102         ADD R9, 2
+; 313: L4:   498BC0           MOV RAX, R8
+; 316:       4883F810         CMP RAX, 16
+; 31A:       7DB4             JGE L3
+; 31C:       498BC8           MOV RCX, R8
+; 31F:       48D1F9           SAR RCX, 1
+; 322:       48C7C0FEFFFFFF   MOV RAX, -2
+; 329:       48D3E0           SHL RAX, CL
+; 32C:       4883F0FE         XOR RAX, -2
+; 330:       488BCB           MOV RCX, RBX
+; 333:       4821C1           AND RCX, RAX
+; 336:       488BD9           MOV RBX, RCX
+; 339: L5:   4C3B55F0         CMP R10, [RBP-16]
+; 33D:       0F8CADFEFFFF     JL L2
+; 343:       498BC0           MOV RAX, R8
+; 346:       48D1F8           SAR RAX, 1
+; 349:       4885C0           TEST RAX, RAX
+; 34C:       7506             JNE L7
+; 34E: L6:   498BFB           MOV RDI, R11
+; 351:       C9               LEAVE
+; 352:       F8               CLC
+; 353:       C3               RET
+; 354: L7:   498BC0           MOV RAX, R8
+; 357:       B910000000       MOV ECX, 16
+; 35C:       4829C1           SUB RCX, RAX
+; 35F:       48D1F9           SAR RCX, 1
+; 362:       48D3E3           SHL RBX, CL
+; 365:       498BC0           MOV RAX, R8
+; 368:       B910000000       MOV ECX, 16
+; 36D:       4829C1           SUB RCX, RAX
+; 370:       48D1F9           SAR RCX, 1
+; 373:       B802000000       MOV EAX, 2
+; 378:       48D3E0           SHL RAX, CL
+; 37B:       4883C0FE         ADD RAX, -2
+; 37F:       4809C3           OR RBX, RAX
+; 382:       8BC3             MOV EAX, EBX
+; 384:       25FE010000       AND EAX, 510
+; 389:       4D3B4BF9         CMP R9, [R11-7]
+; 38D:       7335             JAE L15
+; 38F:       498BC9           MOV RCX, R9
+; 392:       48D1F9           SAR RCX, 1
+; 395:       48D1F8           SAR RAX, 1
+; 398:       4188440B01       MOV [R11+RCX+1], AL
+; 39D:       EBAF             JMP L6
+; 39F: L8:   CC5D             INT3 93                         ; OBJECT-NOT-FIXNUM-ERROR
+; 3A1:       1C               BYTE #X1C                       ; RDI(d)
+; 3A2: L9:   CCB1             INT3 177                        ; OBJECT-NOT-INDEX-OR-LIST-ERROR
+; 3A4:       02               BYTE #X02                       ; RAX(s)
+; 3A5: L10:  CC5D             INT3 93                         ; OBJECT-NOT-FIXNUM-ERROR
+; 3A7:       1C               BYTE #X1C                       ; RDI(d)
+; 3A8:       CC0F             INT3 15                         ; Invalid argument count trap
+; 3AA: L11:  4C29DA           SUB RDX, R11
+; 3AD:       52               PUSH RDX
+; 3AE:       E8DD21F0FE       CALL #xB800000590               ; SB-VM::ALLOC-TRAMP
+; 3B3:       415B             POP R11
+; 3B5:       E902FEFFFF       JMP L0
+; 3BA: L12:  CC19             INT3 25                         ; UNBOUND-SYMBOL-ERROR
+; 3BC:       08               BYTE #X08                       ; RDX(d)
+; 3BD: L13:  CC19             INT3 25                         ; UNBOUND-SYMBOL-ERROR
+; 3BF:       08               BYTE #X08                       ; RDX(d)
+; 3C0: L14:  CC24             INT3 36                         ; INVALID-VECTOR-INDEX-ERROR
+; 3C2:       2C               BYTE #X2C                       ; R11(d)
+; 3C3:       25               BYTE #X25                       ; R9(a)
+; 3C4: L15:  CC24             INT3 36                         ; INVALID-VECTOR-INDEX-ERROR
+; 3C6:       2C               BYTE #X2C                       ; R11(d)
+; 3C7:       25               BYTE #X25                       ; R9(a)
+
+
+===== HUFFMAN-DECODE =====
+; disassembly for HUNCHEN3::HUFFMAN-DECODE
+; Size: 1091 bytes. Origin: #xB8010FCF21                      ; HUNCHEN3::HUFFMAN-DECODE
+; CF21:       41F6C701         TEST R15B, 1
+; CF25:       0F85F7030000     JNE L34
+; CF2B:       49D1FF           SAR R15, 1
+; CF2E:       4D39E0           CMP R8, R12                    ; NIL
+; CF31:       0F84DE030000     JE L33
+; CF37:       41F6C001         TEST R8B, 1
+; CF3B:       0F85D1030000     JNE L32
+; CF41:       498BC0           MOV RAX, R8
+; CF44: L0:   488945F0         MOV [RBP-16], RAX
+; CF48:       48D1F8           SAR RAX, 1
+; CF4B:       4C29F8           SUB RAX, R15
+; CF4E:       B902000000       MOV ECX, 2
+; CF53:       48F7E9           IMUL RCX
+; CF56:       41B301           MOV R11B, 1
+; CF59:       700B             JO L1
+; CF5B:       488BC8           MOV RCX, RAX
+; CF5E:       48D1E1           SHL RCX, 1
+; CF61:       710D             JNO L2
+; CF63:       4531DB           XOR R11D, R11D
+; CF66: L1:   52               PUSH RDX
+; CF67:       50               PUSH RAX
+; CF68:       418ACB           MOV CL, R11B
+; CF6B:       E80046F0FE       CALL #xB800001570              ; SB-VM::BIGNUM-TO-RCX
+; CF70: L2:   F6C101           TEST CL, 1
+; CF73:       750B             JNE L3
+; CF75:       4883F920         CMP RCX, 32
+; CF79:       7F15             JG L4
+; CF7B:       E988030000       JMP L31
+; CF80: L3:   448B59F2         MOV R11D, [RCX-14]
+; CF84:       42837CD9F500     CMP DWORD PTR [RCX+R11*8-11], 0
+; CF8A:       0F8C78030000     JL L31
+; CF90: L4:   488BC1           MOV RAX, RCX
+; CF93:       48D1F8           SAR RAX, 1
+; CF96:       7304             JAE L5
+; CF98:       488B41F9         MOV RAX, [RCX-7]
+; CF9C: L5:   4C8BD8           MOV R11, RAX
+; CF9F:       49C1EB2C         SHR R11, 44
+; CFA3:       0F855C030000     JNE L30
+; CFA9: L6:   488D410E         LEA RAX, [RCX+14]
+; CFAD:       48C1F803         SAR RAX, 3
+; CFB1:       4883E0FE         AND RAX, -2
+; CFB5:       4C8D14851F000000 LEA R10, [RAX*4+31]
+; CFBD:       4983E2F0         AND R10, -16
+; CFC1:       4D896D28         MOV [R13+40], R13              ; thread.pseudo-atomic-bits
+; CFC5:       4D8B5D70         MOV R11, [R13+112]             ; thread.mixed-tlab
+; CFC9:       4D0FC1D3         XADD R11, R10
+; CFCD:       4D3B5D78         CMP R11, [R13+120]
+; CFD1:       0F8750030000     JA L35
+; CFD7:       4D895D70         MOV [R13+112], R11             ; thread.mixed-tlab
+; CFDB: L7:   41C6029D         MOV BYTE PTR [R10], -99
+; CFDF:       49894A08         MOV [R10+8], RCX
+; CFE3:       4180CA0F         OR R10B, 15
+; CFE7:       4D316D28         XOR [R13+40], R13              ; thread.pseudo-atomic-bits
+; CFEB:       7402             JE L8
+; CFED:       0F0B             UD2
+; CFEF: L8:   4C8B1DE2FDFFFF   MOV R11, [RIP-542]             ; 'HUNCHEN3::+HUFFMAN-ROOT+
+; CFF6:       418B43F5         MOV EAX, [R11-11]
+; CFFA:       4A8B0428         MOV RAX, [RAX+R13]
+; CFFE:       4883F8FF         CMP RAX, -1
+; D002:       490F444301       CMOVE RAX, [R11+1]
+; D007:       3C09             CMP AL, 9
+; D009:       0F8429030000     JE L36
+; D00F:       4C8D58F1         LEA R11, [RAX-15]
+; D013:       41F6C30F         TEST R11B, 15
+; D017:       0F85E5020000     JNE L29
+; D01D:       41803B89         CMP BYTE PTR [R11], -119
+; D021:       0F85DB020000     JNE L29
+; D027:       488BD0           MOV RDX, RAX
+; D02A:       31FF             XOR EDI, EDI
+; D02C:       4D8D442488       LEA R8, [R12-120]              ; T
+; D031:       31F6             XOR ESI, ESI
+; D033:       4F8D0C3F         LEA R9, [R15+R15]
+; D037:       E93C010000       JMP L13
+; D03C:       0F1F4000         NOP
+; D040: L9:   488B45F8         MOV RAX, [RBP-8]
+; D044:       4C3B48F9         CMP R9, [RAX-7]
+; D048:       0F83ED020000     JAE L37
+; D04E:       498BC1           MOV RAX, R9
+; D051:       48D1F8           SAR RAX, 1
+; D054:       488B4DF8         MOV RCX, [RBP-8]
+; D058:       0FB6440101       MOVZX EAX, BYTE PTR [RCX+RAX+1]
+; D05D:       448D3C00         LEA R15D, [RAX+RAX]
+; D061:       BB0E000000       MOV EBX, 14
+; D066:       E9F3000000       JMP L12
+; D06B:       0F1F440000       NOP
+; D070: L10:  488BCB           MOV RCX, RBX
+; D073:       48D1F9           SAR RCX, 1
+; D076:       498BC7           MOV RAX, R15
+; D079:       48D3F8           SAR RAX, CL
+; D07C:       83E002           AND EAX, 2
+; D07F:       483B42F9         CMP RAX, [RDX-7]
+; D083:       0F83B6020000     JAE L38
+; D089:       488B4C8201       MOV RCX, [RDX+RAX*4+1]
+; D08E:       4C8D59F1         LEA R11, [RCX-15]
+; D092:       41F6C30F         TEST R11B, 15
+; D096:       0F8563020000     JNE L28
+; D09C:       41803B89         CMP BYTE PTR [R11], -119
+; D0A0:       0F8559020000     JNE L28
+; D0A6:       488BD1           MOV RDX, RCX
+; D0A9:       488BCF           MOV RCX, RDI
+; D0AC:       4883C102         ADD RCX, 2
+; D0B0:       0F808D020000     JO L39
+; D0B6:       488BF9           MOV RDI, RCX
+; D0B9:       48837AF904       CMP QWORD PTR [RDX-7], 4
+; D0BE:       0F8682020000     JBE L40
+; D0C4:       488B4A11         MOV RCX, [RDX+17]
+; D0C8:       4C39E1           CMP RCX, R12                   ; NIL
+; D0CB:       0F841F020000     JE L27
+; D0D1:       488B4211         MOV RAX, [RDX+17]
+; D0D5:       A801             TEST AL, 1
+; D0D7:       0F8510020000     JNE L26
+; D0DD:       48D1F8           SAR RAX, 1
+; D0E0:       483D00010000     CMP RAX, 256
+; D0E6:       0F84D8010000     JE L25
+; D0EC:       4C8BD8           MOV R11, RAX
+; D0EF:       49C1EB08         SHR R11, 8
+; D0F3:       0F85C8010000     JNE L24
+; D0F9:       493B72F9         CMP RSI, [R10-7]
+; D0FD:       0F834A020000     JAE L41
+; D103:       488BCE           MOV RCX, RSI
+; D106:       48D1F9           SAR RCX, 1
+; D109:       4188440A01       MOV [R10+RCX+1], AL
+; D10E:       4883C602         ADD RSI, 2
+; D112:       4C8B1DBFFCFFFF   MOV R11, [RIP-833]             ; 'HUNCHEN3::+HUFFMAN-ROOT+
+; D119:       418B43F5         MOV EAX, [R11-11]
+; D11D:       4A8B0428         MOV RAX, [RAX+R13]
+; D121:       4883F8FF         CMP RAX, -1
+; D125:       490F444301       CMOVE RAX, [R11+1]
+; D12A:       3C09             CMP AL, 9
+; D12C:       0F841F020000     JE L42
+; D132:       4C8D58F1         LEA R11, [RAX-15]
+; D136:       41F6C30F         TEST R11B, 15
+; D13A:       0F857E010000     JNE L23
+; D140:       41803B89         CMP BYTE PTR [R11], -119
+; D144:       0F8574010000     JNE L23
+; D14A:       488BD0           MOV RDX, RAX
+; D14D:       31FF             XOR EDI, EDI
+; D14F:       4D8D442488       LEA R8, [R12-120]              ; T
+; D154: L11:  488BC3           MOV RAX, RBX
+; D157:       4883C0FE         ADD RAX, -2
+; D15B:       488BD8           MOV RBX, RAX
+; D15E: L12:  488BC3           MOV RAX, RBX
+; D161:       48D1F8           SAR RAX, 1
+; D164:       4883F8FF         CMP RAX, -1
+; D168:       0F8502FFFFFF     JNE L10
+; D16E:       498BC1           MOV RAX, R9
+; D171:       4883C002         ADD RAX, 2
+; D175:       4C8BC8           MOV R9, RAX
+; D178: L13:  4C3B4DF0         CMP R9, [RBP-16]
+; D17C:       0F8CBEFEFFFF     JL L9
+; D182:       4885FF           TEST RDI, RDI
+; D185:       0F8FF8000000     JG L21
+; D18B: L14:  488BC6           MOV RAX, RSI
+; D18E:       48D1F8           SAR RAX, 1
+; D191:       483B0578FCFFFF   CMP RAX, [RIP-904]             ; [#xB8010FCE10] = #x100000000000
+; D198:       0F84D8000000     JE L20
+; D19E:       488D460E         LEA RAX, [RSI+14]
+; D1A2:       48C1F803         SAR RAX, 3
+; D1A6:       4883E0FE         AND RAX, -2
+; D1AA:       488D3C851F000000 LEA RDI, [RAX*4+31]
+; D1B2:       4883E7F0         AND RDI, -16
+; D1B6:       4D896D28         MOV [R13+40], R13              ; thread.pseudo-atomic-bits
+; D1BA:       4D8B5D70         MOV R11, [R13+112]             ; thread.mixed-tlab
+; D1BE:       490FC1FB         XADD R11, RDI
+; D1C2:       4D3B5D78         CMP R11, [R13+120]
+; D1C6:       0F8788010000     JA L43
+; D1CC:       4D895D70         MOV [R13+112], R11             ; thread.mixed-tlab
+; D1D0: L15:  C6079D           MOV BYTE PTR [RDI], -99
+; D1D3:       48897708         MOV [RDI+8], RSI
+; D1D7:       4080CF0F         OR DIL, 15
+; D1DB:       4D316D28         XOR [R13+40], R13              ; thread.pseudo-atomic-bits
+; D1DF:       7402             JE L16
+; D1E1:       0F0B             UD2
+; D1E3: L16:  488BDF           MOV RBX, RDI
+; D1E6:       488B77F9         MOV RSI, [RDI-7]
+; D1EA:       498B4AF9         MOV RCX, [R10-7]
+; D1EE:       4839F1           CMP RCX, RSI
+; D1F1:       488BD6           MOV RDX, RSI
+; D1F4:       480F4CD1         CMOVL RDX, RCX
+; D1F8:       488BF2           MOV RSI, RDX
+; D1FB:       48C1FE03         SAR RSI, 3
+; D1FF:       4883E6FE         AND RSI, -2
+; D203:       8BC2             MOV EAX, EDX
+; D205:       83E00E           AND EAX, 14
+; D208:       488BD0           MOV RDX, RAX
+; D20B:       48D1FA           SAR RDX, 1
+; D20E:       4885D2           TEST RDX, RDX
+; D211:       742C             JE L17
+; D213:       486BC8F8         IMUL RCX, RAX, -8
+; D217:       48C7C0FFFFFFFF   MOV RAX, -1
+; D21E:       48D1F9           SAR RCX, 1
+; D221:       48D3E8           SHR RAX, CL
+; D224:       498B54B201       MOV RDX, [R10+RSI*4+1]
+; D229:       4821C2           AND RDX, RAX
+; D22C:       488B4CB701       MOV RCX, [RDI+RSI*4+1]
+; D231:       48F7D0           NOT RAX
+; D234:       4821C1           AND RCX, RAX
+; D237:       4809CA           OR RDX, RCX
+; D23A:       488954B701       MOV [RDI+RSI*4+1], RDX
+; D23F: L17:  488D46FE         LEA RAX, [RSI-2]
+; D243:       EB1F             JMP L19
+; D245:       660F1F440000     NOP
+; D24B:       0F1F440000       NOP
+; D250: L18:  488BD0           MOV RDX, RAX
+; D253:       488BC8           MOV RCX, RAX
+; D256:       498B4C8A01       MOV RCX, [R10+RCX*4+1]
+; D25B:       48894C9301       MOV [RBX+RDX*4+1], RCX
+; D260:       4883C0FE         ADD RAX, -2
+; D264: L19:  488BC8           MOV RCX, RAX
+; D267:       48D1F9           SAR RCX, 1
+; D26A:       4883F9FF         CMP RCX, -1
+; D26E:       75E0             JNE L18
+; D270:       488BFB           MOV RDI, RBX
+; D273:       C9               LEAVE
+; D274:       F8               CLC
+; D275:       C3               RET
+; D276: L20:  48B80000000000200000 MOV RAX, 35184372088832
+; D280:       CCB1             INT3 177                       ; OBJECT-NOT-INDEX-OR-LIST-ERROR
+; D282:       01               BYTE #X01                      ; RAX(a)
+; D283: L21:  488BC7           MOV RAX, RDI
+; D286:       4883F80E         CMP RAX, 14
+; D28A:       7F09             JG L22
+; D28C:       4538E0           CMP R8B, R12B                  ; NIL
+; D28F:       0F85F6FEFFFF     JNE L14
+; D295: L22:  4883EC10         SUB RSP, 16
+; D299:       488B3D48FBFFFF   MOV RDI, [RIP-1208]            ; 'HUNCHEN3::FRAME-ERROR
+; D2A0:       BE2F010250       MOV ESI, #x5002012F            ; ':MESSAGE
+; D2A5:       488B154CFBFFFF   MOV RDX, [RIP-1204]            ; "bad huffman padding"
+; D2AC:       B906000000       MOV ECX, 6
+; D2B1:       48892C24         MOV [RSP], RBP
+; D2B5:       488BEC           MOV RBP, RSP
+; D2B8:       FF15F22EA0FE     CALL [RIP-23056654]            ; ERROR
+; D2BE: L23:  CC52             INT3 82                        ; OBJECT-NOT-SIMPLE-VECTOR-ERROR
+; D2C0:       00               BYTE #X00                      ; RAX(d)
+; D2C1: L24:  CC71             INT3 113                       ; OBJECT-NOT-UNSIGNED-BYTE-8-ERROR
+; D2C3:       02               BYTE #X02                      ; RAX(s)
+; D2C4: L25:  4883EC10         SUB RSP, 16
+; D2C8:       488B3D19FBFFFF   MOV RDI, [RIP-1255]            ; 'HUNCHEN3::FRAME-ERROR
+; D2CF:       BE2F010250       MOV ESI, #x5002012F            ; ':MESSAGE
+; D2D4:       488B1525FBFFFF   MOV RDX, [RIP-1243]            ; "EOS in huffman string"
+; D2DB:       B906000000       MOV ECX, 6
+; D2E0:       48892C24         MOV [RSP], RBP
+; D2E4:       488BEC           MOV RBP, RSP
+; D2E7:       FF15C32EA0FE     CALL [RIP-23056701]            ; ERROR
+; D2ED: L26:  CC5D             INT3 93                        ; OBJECT-NOT-FIXNUM-ERROR
+; D2EF:       00               BYTE #X00                      ; RAX(d)
+; D2F0: L27:  48D1F8           SAR RAX, 1
+; D2F3:       4885C0           TEST RAX, RAX
+; D2F6:       4D0F44C4         CMOVE R8, R12                  ; NIL
+; D2FA:       E955FEFFFF       JMP L11
+; D2FF: L28:  CC52             INT3 82                        ; OBJECT-NOT-SIMPLE-VECTOR-ERROR
+; D301:       04               BYTE #X04                      ; RCX(d)
+; D302: L29:  CC52             INT3 82                        ; OBJECT-NOT-SIMPLE-VECTOR-ERROR
+; D304:       00               BYTE #X00                      ; RAX(d)
+; D305: L30:  CCB1             INT3 177                       ; OBJECT-NOT-INDEX-OR-LIST-ERROR
+; D307:       04               BYTE #X04                      ; RCX(d)
+; D308: L31:  B920000000       MOV ECX, 32
+; D30D:       E997FCFFFF       JMP L6
+; D312: L32:  CC5D             INT3 93                        ; OBJECT-NOT-FIXNUM-ERROR
+; D314:       20               BYTE #X20                      ; R8(d)
+; D315: L33:  488B45F8         MOV RAX, [RBP-8]
+; D319:       488B40F9         MOV RAX, [RAX-7]
+; D31D:       E922FCFFFF       JMP L0
+; D322: L34:  CC5D             INT3 93                        ; OBJECT-NOT-FIXNUM-ERROR
+; D324:       3C               BYTE #X3C                      ; R15(d)
+; D325:       CC0F             INT3 15                        ; Invalid argument count trap
+; D327: L35:  4D29D3           SUB R11, R10
+; D32A:       4153             PUSH R11
+; D32C:       E85F32F0FE       CALL #xB800000590              ; SB-VM::ALLOC-TRAMP
+; D331:       415A             POP R10
+; D333:       E9A3FCFFFF       JMP L7
+; D338: L36:  CC19             INT3 25                        ; UNBOUND-SYMBOL-ERROR
+; D33A:       2C               BYTE #X2C                      ; R11(d)
+; D33B: L37:  CC24             INT3 36                        ; INVALID-VECTOR-INDEX-ERROR
+; D33D:       00               BYTE #X00                      ; RAX(d)
+; D33E:       25               BYTE #X25                      ; R9(a)
+; D33F: L38:  CC24             INT3 36                        ; INVALID-VECTOR-INDEX-ERROR
+; D341:       08               BYTE #X08                      ; RDX(d)
+; D342:       01               BYTE #X01                      ; RAX(a)
+; D343: L39:  CC2E             INT3 46                        ; ADD-SUB-OVERFLOW-ERROR
+; D345:       05               BYTE #X05                      ; RCX(a)
+; D346: L40:  CC24             INT3 36                        ; INVALID-VECTOR-INDEX-ERROR
+; D348:       08               BYTE #X08                      ; RDX(d)
+; D349:       89808004         BYTE #X89, #X80, #X80, #X04    ; 2
+; D34D: L41:  CC24             INT3 36                        ; INVALID-VECTOR-INDEX-ERROR
+; D34F:       28               BYTE #X28                      ; R10(d)
+; D350:       19               BYTE #X19                      ; RSI(a)
+; D351: L42:  CC19             INT3 25                        ; UNBOUND-SYMBOL-ERROR
+; D353:       2C               BYTE #X2C                      ; R11(d)
+; D354: L43:  4929FB           SUB R11, RDI
+; D357:       4153             PUSH R11
+; D359:       E83232F0FE       CALL #xB800000590              ; SB-VM::ALLOC-TRAMP
+; D35E:       5F               POP RDI
+; D35F:       E96CFEFFFF       JMP L15
+
+
+===== HPACK-ENCODE-INTEGER =====
+; disassembly for HUNCHEN3::HPACK-ENCODE-INTEGER
+; Size: 368 bytes. Origin: #xB8010E7B31                       ; HUNCHEN3::HPACK-ENCODE-INTEGER
+; B31:       BF01000000       MOV EDI, 1
+; B36:       488BC7           MOV RAX, RDI
+; B39:       488BCE           MOV RCX, RSI
+; B3C:       4885C9           TEST RCX, RCX
+; B3F:       7910             JNS L1
+; B41:       48F7D9           NEG RCX
+; B44:       4883F93F         CMP RCX, 63
+; B48:       7602             JBE L0
+; B4A:       31C0             XOR EAX, EAX
+; B4C: L0:   48D3E8           SHR RAX, CL
+; B4F:       EB20             JMP L2
+; B51: L1:   4885FF           TEST RDI, RDI
+; B54:       741B             JE L2
+; B56:       4883F940         CMP RCX, 64
+; B5A:       0F8D11010000     JGE L14
+; B60:       48D3E0           SHL RAX, CL
+; B63:       F7D9             NEG ECX
+; B65:       4C8BC7           MOV R8, RDI
+; B68:       49D3E8           SHR R8, CL
+; B6B:       0F8500010000     JNE L14
+; B71: L2:   4C8BC0           MOV R8, RAX
+; B74:       49C1E83E         SHR R8, 62
+; B78:       0F85EB000000     JNE L13
+; B7E:       48D1E0           SHL RAX, 1
+; B81:       4883C0FE         ADD RAX, -2
+; B85:       4839C3           CMP RBX, RAX
+; B88:       0F8CAC000000     JL L10
+; B8E:       4809C2           OR RDX, RAX
+; B91:       4D896D28         MOV [R13+40], R13               ; thread.pseudo-atomic-bits
+; B95:       4D8B4558         MOV R8, [R13+88]                ; thread.cons-tlab
+; B99:       4D8D4810         LEA R9, [R8+16]
+; B9D:       4D3B4D60         CMP R9, [R13+96]
+; BA1:       0F87D1000000     JA L15
+; BA7:       4D894D58         MOV [R13+88], R9                ; thread.cons-tlab
+; BAB: L3:   498910           MOV [R8], RDX
+; BAE:       4D896008         MOV [R8+8], R12                 ; NIL
+; BB2:       498D4807         LEA RCX, [R8+7]
+; BB6:       4D316D28         XOR [R13+40], R13               ; thread.pseudo-atomic-bits
+; BBA:       7402             JE L4
+; BBC:       0F0B             UD2
+; BBE: L4:   488BD3           MOV RDX, RBX
+; BC1:       4829C2           SUB RDX, RAX
+; BC4:       0F80BC000000     JO L16
+; BCA:       488BDA           MOV RBX, RDX
+; BCD:       0F1F00           NOP
+; BD0: L5:   0FB6C3           MOVZX EAX, BL
+; BD3:       488BD3           MOV RDX, RBX
+; BD6:       48C1FA07         SAR RDX, 7
+; BDA:       4883E2FE         AND RDX, -2
+; BDE:       488BDA           MOV RBX, RDX
+; BE1:       48D1FA           SAR RDX, 1
+; BE4:       4885D2           TEST RDX, RDX
+; BE7:       7549             JNE L9
+; BE9: L6:   4D896D28         MOV [R13+40], R13               ; thread.pseudo-atomic-bits
+; BED:       4D8B4558         MOV R8, [R13+88]                ; thread.cons-tlab
+; BF1:       4D8D4810         LEA R9, [R8+16]
+; BF5:       4D3B4D60         CMP R9, [R13+96]
+; BF9:       0F878A000000     JA L17
+; BFF:       4D894D58         MOV [R13+88], R9                ; thread.cons-tlab
+; C03: L7:   498900           MOV [R8], RAX
+; C06:       49894808         MOV [R8+8], RCX
+; C0A:       498D4807         LEA RCX, [R8+7]
+; C0E:       4D316D28         XOR [R13+40], R13               ; thread.pseudo-atomic-bits
+; C12:       7402             JE L8
+; C14:       0F0B             UD2
+; C16: L8:   488BC3           MOV RAX, RBX
+; C19:       48D1F8           SAR RAX, 1
+; C1C:       4885C0           TEST RAX, RAX
+; C1F:       75AF             JNE L5
+; C21:       488BF9           MOV RDI, RCX
+; C24:       B902000000       MOV ECX, 2
+; C29:       FF7508           PUSH QWORD PTR [RBP+8]
+; C2C:       FF256E85A1FE     JMP [RIP-22968978]              ; SB-IMPL::LIST-NREVERSE
+; C32: L9:   480D00010000     OR RAX, 256
+; C38:       EBAF             JMP L6
+; C3A: L10:  4809DA           OR RDX, RBX
+; C3D:       4D896D28         MOV [R13+40], R13               ; thread.pseudo-atomic-bits
+; C41:       498B7D58         MOV RDI, [R13+88]               ; thread.cons-tlab
+; C45:       4C8D4710         LEA R8, [RDI+16]
+; C49:       4D3B4560         CMP R8, [R13+96]
+; C4D:       7748             JA L18
+; C4F:       4D894558         MOV [R13+88], R8                ; thread.cons-tlab
+; C53: L11:  488917           MOV [RDI], RDX
+; C56:       4C896708         MOV [RDI+8], R12                ; NIL
+; C5A:       4080CF07         OR DIL, 7
+; C5E:       4D316D28         XOR [R13+40], R13               ; thread.pseudo-atomic-bits
+; C62:       7402             JE L12
+; C64:       0F0B             UD2
+; C66: L12:  C9               LEAVE
+; C67:       F8               CLC
+; C68:       C3               RET
+; C69: L13:  CC5D             INT3 93                         ; OBJECT-NOT-FIXNUM-ERROR
+; C6B:       83808018         BYTE #X83, #X80, #X80, #X18     ; RAX(u)
+; C6F:       CC0F             INT3 15                         ; Invalid argument count trap
+; C71: L14:  CC34             INT3 52                         ; ASH-OVERFLOW2-ERROR
+; C73:       9F808018         BYTE #X9F, #X80, #X80, #X18     ; RDI(u)
+; C77:       1A               BYTE #X1A                       ; RSI(s)
+; C78: L15:  6A10             PUSH 16
+; C7A:       E8E189F1FE       CALL #xB800000660               ; SB-VM::LIST-ALLOC-TRAMP
+; C7F:       4158             POP R8
+; C81:       E925FFFFFF       JMP L3
+; C86: L16:  CC2F             INT3 47                         ; SUB-OVERFLOW-ERROR
+; C88:       09               BYTE #X09                       ; RDX(a)
+; C89: L17:  6A10             PUSH 16
+; C8B:       E8D089F1FE       CALL #xB800000660               ; SB-VM::LIST-ALLOC-TRAMP
+; C90:       4158             POP R8
+; C92:       E96CFFFFFF       JMP L7
+; C97: L18:  6A10             PUSH 16
+; C99:       E8C289F1FE       CALL #xB800000660               ; SB-VM::LIST-ALLOC-TRAMP
+; C9E:       5F               POP RDI
+; C9F:       EBB2             JMP L11
+
+
+===== HPACK-DECODE-INTEGER =====
+; disassembly for HUNCHEN3::HPACK-DECODE-INTEGER
+; Size: 340 bytes. Origin: #xB8010F62AA                       ; HUNCHEN3::HPACK-DECODE-INTEGER
+; 2AA:       BB01000000       MOV EBX, 1
+; 2AF:       488BD3           MOV RDX, RBX
+; 2B2:       498BCE           MOV RCX, R14
+; 2B5:       4885C9           TEST RCX, RCX
+; 2B8:       7910             JNS L1
+; 2BA:       48F7D9           NEG RCX
+; 2BD:       4883F93F         CMP RCX, 63
+; 2C1:       7602             JBE L0
+; 2C3:       31D2             XOR EDX, EDX
+; 2C5: L0:   48D3EA           SHR RDX, CL
+; 2C8:       EB20             JMP L2
+; 2CA: L1:   4885DB           TEST RBX, RBX
+; 2CD:       741B             JE L2
+; 2CF:       4883F940         CMP RCX, 64
+; 2D3:       0F8D09010000     JGE L10
+; 2D9:       48D3E2           SHL RDX, CL
+; 2DC:       F7D9             NEG ECX
+; 2DE:       488BC3           MOV RAX, RBX
+; 2E1:       48D3E8           SHR RAX, CL
+; 2E4:       0F85F8000000     JNE L10
+; 2EA: L2:   488BC2           MOV RAX, RDX
+; 2ED:       48C1E83E         SHR RAX, 62
+; 2F1:       0F85E3000000     JNE L9
+; 2F7:       48D1E2           SHL RDX, 1
+; 2FA:       4C8D42FE         LEA R8, [RDX-2]
+; 2FE:       493B7AF9         CMP RDI, [R10-7]
+; 302:       0F83E1000000     JAE L11
+; 308:       488BC7           MOV RAX, RDI
+; 30B:       48D1F8           SAR RAX, 1
+; 30E:       410FB65C0201     MOVZX EBX, BYTE PTR [R10+RAX+1]
+; 314:       D1E3             SHL EBX, 1
+; 316:       498BC6           MOV RAX, R14
+; 319:       48C1E826         SHR RAX, 38
+; 31D:       0F85B4000000     JNE L8
+; 323:       498BF6           MOV RSI, R14
+; 326:       48C7C2FEFFFFFF   MOV RDX, -2
+; 32D:       488BCE           MOV RCX, RSI
+; 330:       4883FE3F         CMP RSI, 63
+; 334:       7602             JBE L3
+; 336:       31D2             XOR EDX, EDX
+; 338: L3:   48D3E2           SHL RDX, CL
+; 33B:       4883F2FE         XOR RDX, -2
+; 33F:       4821D3           AND RBX, RDX
+; 342:       4C39C3           CMP RBX, R8
+; 345:       7D19             JGE L5
+; 347:       488BCF           MOV RCX, RDI
+; 34A:       488D7102         LEA RSI, [RCX+2]
+; 34E:       488BFB           MOV RDI, RBX
+; 351: L4:   488D5D10         LEA RBX, [RBP+16]
+; 355:       B904000000       MOV ECX, 4
+; 35A:       498BD4           MOV RDX, R12                    ; NIL
+; 35D:       F9               STC
+; 35E:       C9               LEAVE
+; 35F:       C3               RET
+; 360: L5:   488BCF           MOV RCX, RDI
+; 363:       4883C102         ADD RCX, 2
+; 367:       4D8BD8           MOV R11, R8
+; 36A:       4531C9           XOR R9D, R9D
+; 36D:       4C8BC1           MOV R8, RCX
+; 370: L6:   4D3B42F9         CMP R8, [R10-7]
+; 374:       7377             JAE L12
+; 376:       498BC0           MOV RAX, R8
+; 379:       48D1F8           SAR RAX, 1
+; 37C:       410FB6540201     MOVZX EDX, BYTE PTR [R10+RAX+1]
+; 382:       D1E2             SHL EDX, 1
+; 384:       4983C002         ADD R8, 2
+; 388:       0FB6DA           MOVZX EBX, DL
+; 38B:       498BF9           MOV RDI, R9
+; 38E:       48D1FF           SAR RDI, 1
+; 391:       488BF3           MOV RSI, RBX
+; 394:       488BCF           MOV RCX, RDI
+; 397:       4885DB           TEST RBX, RBX
+; 39A:       7414             JE L7
+; 39C:       4883F940         CMP RCX, 64
+; 3A0:       7D4F             JGE L13
+; 3A2:       48D3E6           SHL RSI, CL
+; 3A5:       488BC6           MOV RAX, RSI
+; 3A8:       48D3F8           SAR RAX, CL
+; 3AB:       4839D8           CMP RAX, RBX
+; 3AE:       7541             JNE L13
+; 3B0: L7:   498BC3           MOV RAX, R11
+; 3B3:       4801F0           ADD RAX, RSI
+; 3B6:       7040             JO L14
+; 3B8:       4C8BD8           MOV R11, RAX
+; 3BB:       498BC1           MOV RAX, R9
+; 3BE:       4883C00E         ADD RAX, 14
+; 3C2:       7037             JO L15
+; 3C4:       4C8BC8           MOV R9, RAX
+; 3C7:       F6C601           TEST DH, 1
+; 3CA:       75A4             JNE L6
+; 3CC:       498BFB           MOV RDI, R11
+; 3CF:       498BF0           MOV RSI, R8
+; 3D2:       E97AFFFFFF       JMP L4
+; 3D7: L8:   CCB7             INT3 183                        ; OBJECT-NOT-BIT-INDEX-ERROR
+; 3D9:       3A               BYTE #X3A                       ; R14(s)
+; 3DA: L9:   CC5D             INT3 93                         ; OBJECT-NOT-FIXNUM-ERROR
+; 3DC:       8B808018         BYTE #X8B, #X80, #X80, #X18     ; RDX(u)
+; 3E0:       CC0F             INT3 15                         ; Invalid argument count trap
+; 3E2: L10:  CC34             INT3 52                         ; ASH-OVERFLOW2-ERROR
+; 3E4:       8F808018         BYTE #X8F, #X80, #X80, #X18     ; RBX(u)
+; 3E8:       3A               BYTE #X3A                       ; R14(s)
+; 3E9: L11:  CC24             INT3 36                         ; INVALID-VECTOR-INDEX-ERROR
+; 3EB:       28               BYTE #X28                       ; R10(d)
+; 3EC:       1D               BYTE #X1D                       ; RDI(a)
+; 3ED: L12:  CC24             INT3 36                         ; INVALID-VECTOR-INDEX-ERROR
+; 3EF:       28               BYTE #X28                       ; R10(d)
+; 3F0:       21               BYTE #X21                       ; R8(a)
+; 3F1: L13:  CC34             INT3 52                         ; ASH-OVERFLOW2-ERROR
+; 3F3:       0D               BYTE #X0D                       ; RBX(a)
+; 3F4:       9F808018         BYTE #X9F, #X80, #X80, #X18     ; RDI(u)
+; 3F8: L14:  CC2E             INT3 46                         ; ADD-SUB-OVERFLOW-ERROR
+; 3FA:       01               BYTE #X01                       ; RAX(a)
+; 3FB: L15:  CC2E             INT3 46                         ; ADD-SUB-OVERFLOW-ERROR
+; 3FD:       01               BYTE #X01                       ; RAX(a)
+
+
+===== QUIC-VARINT-ENCODE =====
+; disassembly for HUNCHEN3::QUIC-VARINT-ENCODE
+; Size: 571 bytes. Origin: #xB80111800F                       ; HUNCHEN3::QUIC-VARINT-ENCODE
+; 00F:       4881FB80000000   CMP RBX, 128
+; 016:       0F8CC1010000     JL L9
+; 01C:       4881FB00800000   CMP RBX, 32768
+; 023:       0F8C58010000     JL L6
+; 029:       4881FBFEFFFF7F   CMP RBX, 2147483646
+; 030:       0F8ECE000000     JLE L3
+; 036:       4D896D28         MOV [R13+40], R13               ; thread.pseudo-atomic-bits
+; 03A:       498B4D70         MOV RCX, [R13+112]              ; thread.mixed-tlab
+; 03E:       488D4120         LEA RAX, [RCX+32]
+; 042:       493B4578         CMP RAX, [R13+120]
+; 046:       0F87CD010000     JA L12
+; 04C:       49894570         MOV [R13+112], RAX              ; thread.mixed-tlab
+; 050: L0:   C6019D           MOV BYTE PTR [RCX], -99
+; 053:       C6410810         MOV BYTE PTR [RCX+8], 16
+; 057:       80C90F           OR CL, 15
+; 05A:       4D316D28         XOR [R13+40], R13               ; thread.pseudo-atomic-bits
+; 05E:       7402             JE L1
+; 060:       0F0B             UD2
+; 062: L1:   488BFB           MOV RDI, RBX
+; 065:       48C1FF38         SAR RDI, 56
+; 069:       4883E7FE         AND RDI, -2
+; 06D:       4881CF80010000   OR RDI, 384
+; 074:       48D1FF           SAR RDI, 1
+; 077:       40887901         MOV [RCX+1], DIL
+; 07B:       488BFB           MOV RDI, RBX
+; 07E:       48C1FF30         SAR RDI, 48
+; 082:       81E7FE010000     AND EDI, 510
+; 088:       48D1FF           SAR RDI, 1
+; 08B:       40887902         MOV [RCX+2], DIL
+; 08F:       488BFB           MOV RDI, RBX
+; 092:       48C1FF28         SAR RDI, 40
+; 096:       81E7FE010000     AND EDI, 510
+; 09C:       48D1FF           SAR RDI, 1
+; 09F:       40887903         MOV [RCX+3], DIL
+; 0A3:       488BFB           MOV RDI, RBX
+; 0A6:       48C1FF20         SAR RDI, 32
+; 0AA:       81E7FE010000     AND EDI, 510
+; 0B0:       48D1FF           SAR RDI, 1
+; 0B3:       40887904         MOV [RCX+4], DIL
+; 0B7:       488BFB           MOV RDI, RBX
+; 0BA:       48C1FF18         SAR RDI, 24
+; 0BE:       81E7FE010000     AND EDI, 510
+; 0C4:       48D1FF           SAR RDI, 1
+; 0C7:       40887905         MOV [RCX+5], DIL
+; 0CB:       8BFB             MOV EDI, EBX
+; 0CD:       C1EF10           SHR EDI, 16
+; 0D0:       81E7FE010000     AND EDI, 510
+; 0D6:       48D1FF           SAR RDI, 1
+; 0D9:       40887906         MOV [RCX+6], DIL
+; 0DD:       8BFB             MOV EDI, EBX
+; 0DF:       C1EF08           SHR EDI, 8
+; 0E2:       81E7FE010000     AND EDI, 510
+; 0E8:       48D1FF           SAR RDI, 1
+; 0EB:       40887907         MOV [RCX+7], DIL
+; 0EF:       8BFB             MOV EDI, EBX
+; 0F1:       81E7FE010000     AND EDI, 510
+; 0F7:       48D1FF           SAR RDI, 1
+; 0FA:       40887908         MOV [RCX+8], DIL
+; 0FE:       488BF9           MOV RDI, RCX
+; 101: L2:   C9               LEAVE
+; 102:       F8               CLC
+; 103:       C3               RET
+; 104: L3:   4D896D28         MOV [R13+40], R13               ; thread.pseudo-atomic-bits
+; 108:       498B4D70         MOV RCX, [R13+112]              ; thread.mixed-tlab
+; 10C:       488D4120         LEA RAX, [RCX+32]
+; 110:       493B4578         CMP RAX, [R13+120]
+; 114:       0F870C010000     JA L13
+; 11A:       49894570         MOV [R13+112], RAX              ; thread.mixed-tlab
+; 11E: L4:   C6019D           MOV BYTE PTR [RCX], -99
+; 121:       C6410808         MOV BYTE PTR [RCX+8], 8
+; 125:       80C90F           OR CL, 15
+; 128:       4D316D28         XOR [R13+40], R13               ; thread.pseudo-atomic-bits
+; 12C:       7402             JE L5
+; 12E:       0F0B             UD2
+; 130: L5:   488BFB           MOV RDI, RBX
+; 133:       48C1FF18         SAR RDI, 24
+; 137:       4883E7FE         AND RDI, -2
+; 13B:       4881CF00010000   OR RDI, 256
+; 142:       48D1FF           SAR RDI, 1
+; 145:       40887901         MOV [RCX+1], DIL
+; 149:       8BFB             MOV EDI, EBX
+; 14B:       C1EF10           SHR EDI, 16
+; 14E:       81E7FE010000     AND EDI, 510
+; 154:       48D1FF           SAR RDI, 1
+; 157:       40887902         MOV [RCX+2], DIL
+; 15B:       8BFB             MOV EDI, EBX
+; 15D:       C1EF08           SHR EDI, 8
+; 160:       81E7FE010000     AND EDI, 510
+; 166:       48D1FF           SAR RDI, 1
+; 169:       40887903         MOV [RCX+3], DIL
+; 16D:       8BFB             MOV EDI, EBX
+; 16F:       81E7FE010000     AND EDI, 510
+; 175:       48D1FF           SAR RDI, 1
+; 178:       40887904         MOV [RCX+4], DIL
+; 17C:       488BF9           MOV RDI, RCX
+; 17F:       EB80             JMP L2
+; 181: L6:   4D896D28         MOV [R13+40], R13               ; thread.pseudo-atomic-bits
+; 185:       498B4D70         MOV RCX, [R13+112]              ; thread.mixed-tlab
+; 189:       488D4120         LEA RAX, [RCX+32]
+; 18D:       493B4578         CMP RAX, [R13+120]
+; 191:       0F879C000000     JA L14
+; 197:       49894570         MOV [R13+112], RAX              ; thread.mixed-tlab
+; 19B: L7:   C6019D           MOV BYTE PTR [RCX], -99
+; 19E:       C6410804         MOV BYTE PTR [RCX+8], 4
+; 1A2:       80C90F           OR CL, 15
+; 1A5:       4D316D28         XOR [R13+40], R13               ; thread.pseudo-atomic-bits
+; 1A9:       7402             JE L8
+; 1AB:       0F0B             UD2
+; 1AD: L8:   488BFB           MOV RDI, RBX
+; 1B0:       48C1FF08         SAR RDI, 8
+; 1B4:       4883E7FE         AND RDI, -2
+; 1B8:       4881CF80000000   OR RDI, 128
+; 1BF:       48D1FF           SAR RDI, 1
+; 1C2:       40887901         MOV [RCX+1], DIL
+; 1C6:       8BFB             MOV EDI, EBX
+; 1C8:       81E7FE010000     AND EDI, 510
+; 1CE:       48D1FF           SAR RDI, 1
+; 1D1:       40887902         MOV [RCX+2], DIL
+; 1D5:       488BF9           MOV RDI, RCX
+; 1D8:       E924FFFFFF       JMP L2
+; 1DD: L9:   4D896D28         MOV [R13+40], R13               ; thread.pseudo-atomic-bits
+; 1E1:       498B4D70         MOV RCX, [R13+112]              ; thread.mixed-tlab
+; 1E5:       488D4120         LEA RAX, [RCX+32]
+; 1E9:       493B4578         CMP RAX, [R13+120]
+; 1ED:       7751             JA L15
+; 1EF:       49894570         MOV [R13+112], RAX              ; thread.mixed-tlab
+; 1F3: L10:  C6019D           MOV BYTE PTR [RCX], -99
+; 1F6:       C6410802         MOV BYTE PTR [RCX+8], 2
+; 1FA:       80C90F           OR CL, 15
+; 1FD:       4D316D28         XOR [R13+40], R13               ; thread.pseudo-atomic-bits
+; 201:       7402             JE L11
+; 203:       0F0B             UD2
+; 205: L11:  488BFB           MOV RDI, RBX
+; 208:       48D1FF           SAR RDI, 1
+; 20B:       40887901         MOV [RCX+1], DIL
+; 20F:       488BF9           MOV RDI, RCX
+; 212:       E9EAFEFFFF       JMP L2
+; 217:       CC0F             INT3 15                         ; Invalid argument count trap
+; 219: L12:  6A20             PUSH 32
+; 21B:       E87083EEFE       CALL #xB800000590               ; SB-VM::ALLOC-TRAMP
+; 220:       59               POP RCX
+; 221:       E92AFEFFFF       JMP L0
+; 226: L13:  6A20             PUSH 32
+; 228:       E86383EEFE       CALL #xB800000590               ; SB-VM::ALLOC-TRAMP
+; 22D:       59               POP RCX
+; 22E:       E9EBFEFFFF       JMP L4
+; 233: L14:  6A20             PUSH 32
+; 235:       E85683EEFE       CALL #xB800000590               ; SB-VM::ALLOC-TRAMP
+; 23A:       59               POP RCX
+; 23B:       E95BFFFFFF       JMP L7
+; 240: L15:  6A20             PUSH 32
+; 242:       E84983EEFE       CALL #xB800000590               ; SB-VM::ALLOC-TRAMP
+; 247:       59               POP RCX
+; 248:       EBA9             JMP L10
+
+
+===== QUIC-VARINT-DECODE =====
+; disassembly for HUNCHEN3::QUIC-VARINT-DECODE
+; Size: 223 bytes. Origin: #xB8011183D2                       ; HUNCHEN3::QUIC-VARINT-DECODE
+; 3D2:       4D857C24A9       TEST R15, [R12-87]              ; [#x5200000FFF40] = #xFFFFE00000000001
+; 3D7:       0F85B1000000     JNE L6
+; 3DD:       498BF7           MOV RSI, R15
+; 3E0:       498BF9           MOV RDI, R9
+; 3E3:       E8588CEEFE       CALL #xB800001040               ; SB-KERNEL:%DATA-VECTOR-AND-INDEX/CHECK-BOUND
+; 3E8:       48D1FE           SAR RSI, 1
+; 3EB:       0FB64C3701       MOVZX ECX, BYTE PTR [RDI+RSI+1]
+; 3F0:       8D0409           LEA EAX, [RCX+RCX]
+; 3F3:       488BC8           MOV RCX, RAX
+; 3F6:       48C1F906         SAR RCX, 6
+; 3FA:       48D1F9           SAR RCX, 1
+; 3FD:       41BA02000000     MOV R10D, 2
+; 403:       49D3E2           SHL R10, CL
+; 406:       83E07E           AND EAX, 126
+; 409:       BB02000000       MOV EBX, 2
+; 40E:       EB5E             JMP L4
+; 410: L0:   48D1F8           SAR RAX, 1
+; 413:       B900010000       MOV ECX, 256
+; 418:       48F7E9           IMUL RCX
+; 41B:       41B301           MOV R11B, 1
+; 41E:       700B             JO L1
+; 420:       4C8BC0           MOV R8, RAX
+; 423:       49D1E0           SHL R8, 1
+; 426:       710D             JNO L2
+; 428:       4531DB           XOR R11D, R11D
+; 42B: L1:   52               PUSH RDX
+; 42C:       50               PUSH RAX
+; 42D:       458AC3           MOV R8B, R11B
+; 430:       E80B94EEFE       CALL #xB800001840               ; SB-VM::BIGNUM-TO-R8
+; 435: L2:   498BC7           MOV RAX, R15
+; 438:       4801D8           ADD RAX, RBX
+; 43B:       4C8BD8           MOV R11, RAX
+; 43E:       49C1EB2D         SHR R11, 45
+; 442:       7547             JNE L5
+; 444:       498BF9           MOV RDI, R9
+; 447:       488BF0           MOV RSI, RAX
+; 44A:       E8F18BEEFE       CALL #xB800001040               ; SB-KERNEL:%DATA-VECTOR-AND-INDEX/CHECK-BOUND
+; 44F:       48D1FE           SAR RSI, 1
+; 452:       0FB6443701       MOVZX EAX, BYTE PTR [RDI+RSI+1]
+; 457:       D1E0             SHL EAX, 1
+; 459:       488BC8           MOV RCX, RAX
+; 45C:       41F6C001         TEST R8B, 1
+; 460:       7535             JNE L8
+; 462:       4C01C1           ADD RCX, R8
+; 465:       702C             JO L7
+; 467: L3:   488BC1           MOV RAX, RCX
+; 46A:       4883C302         ADD RBX, 2
+; 46E: L4:   4C39D3           CMP RBX, R10
+; 471:       7C9D             JL L0
+; 473:       498BF7           MOV RSI, R15
+; 476:       4C01D6           ADD RSI, R10
+; 479:       488BF8           MOV RDI, RAX
+; 47C:       488D5D10         LEA RBX, [RBP+16]
+; 480:       B904000000       MOV ECX, 4
+; 485:       498BD4           MOV RDX, R12                    ; NIL
+; 488:       F9               STC
+; 489:       C9               LEAVE
+; 48A:       C3               RET
+; 48B: L5:   CC86             INT3 134                        ; OBJECT-NOT-INDEX-ERROR
+; 48D:       01               BYTE #X01                       ; RAX(a)
+; 48E: L6:   CC86             INT3 134                        ; OBJECT-NOT-INDEX-ERROR
+; 490:       3C               BYTE #X3C                       ; R15(d)
+; 491:       CC0F             INT3 15                         ; Invalid argument count trap
+; 493: L7:   CC31             INT3 49                         ; ADD-OVERFLOW2-ERROR
+; 495:       20               BYTE #X20                       ; R8(d)
+; 496:       01               BYTE #X01                       ; RAX(a)
+; 497: L8:   498178F111010000 CMP QWORD PTR [R8-15], 273
+; 49F:       75F2             JNE L7
+; 4A1:       48D1F9           SAR RCX, 1
+; 4A4:       490348F9         ADD RCX, [R8-7]
+; 4A8:       70E9             JO L7
+; 4AA:       48D1E1           SHL RCX, 1
+; 4AD:       70E4             JO L7
+; 4AF:       EBB6             JMP L3
+
+
+===== WS-BASE64-ENCODE =====
+; disassembly for HUNCHEN3::WS-BASE64-ENCODE
+; Size: 841 bytes. Origin: #xB80114E855                       ; HUNCHEN3::WS-BASE64-ENCODE
+; 855:       498B42F9         MOV RAX, [R10-7]
+; 859:       4C8BD8           MOV R11, RAX
+; 85C:       4883C004         ADD RAX, 4
+; 860:       48B90000585555555555 MOV RCX, 6148914691236691968
+; 86A:       48F7E1           MUL RCX
+; 86D:       4883E2FE         AND RDX, -2
+; 871:       48C1E202         SHL RDX, 2
+; 875:       4C8BC2           MOV R8, RDX
+; 878:       49C1E82D         SHR R8, 45
+; 87C:       0F85E3020000     JNE L26
+; 882:       488D4202         LEA RAX, [RDX+2]
+; 886:       48D1F8           SAR RAX, 1
+; 889:       4883E0FE         AND RAX, -2
+; 88D:       488D1C851F000000 LEA RBX, [RAX*4+31]
+; 895:       4883E3F0         AND RBX, -16
+; 899:       4D896D28         MOV [R13+40], R13               ; thread.pseudo-atomic-bits
+; 89D:       4D8B4570         MOV R8, [R13+112]               ; thread.mixed-tlab
+; 8A1:       490FC1D8         XADD R8, RBX
+; 8A5:       4D3B4578         CMP R8, [R13+120]
+; 8A9:       0F87BB020000     JA L27
+; 8AF:       4D894570         MOV [R13+112], R8               ; thread.mixed-tlab
+; 8B3: L0:   C603E5           MOV BYTE PTR [RBX], -27
+; 8B6:       48895308         MOV [RBX+8], RDX
+; 8BA:       80CB0F           OR BL, 15
+; 8BD:       4D316D28         XOR [R13+40], R13               ; thread.pseudo-atomic-bits
+; 8C1:       7402             JE L1
+; 8C3:       0F0B             UD2
+; 8C5: L1:   4531C9           XOR R9D, R9D
+; 8C8:       31D2             XOR EDX, EDX
+; 8CA:       E9DE010000       JMP L12
+; 8CF:       90               NOP
+; 8D0: L2:   488BC2           MOV RAX, RDX
+; 8D3:       48D1F8           SAR RAX, 1
+; 8D6:       450FB6740201     MOVZX R14D, BYTE PTR [R10+RAX+1]
+; 8DC:       41D1E6           SHL R14D, 1
+; 8DF:       488D4202         LEA RAX, [RDX+2]
+; 8E3:       4C39D8           CMP RAX, R11
+; 8E6:       0F8D72020000     JGE L25
+; 8EC:       488D4202         LEA RAX, [RDX+2]
+; 8F0:       493B42F9         CMP RAX, [R10-7]
+; 8F4:       0F8380020000     JAE L28
+; 8FA:       48D1F8           SAR RAX, 1
+; 8FD:       410FB64C0201     MOVZX ECX, BYTE PTR [R10+RAX+1]
+; 903:       D1E1             SHL ECX, 1
+; 905: L3:   488D4204         LEA RAX, [RDX+4]
+; 909:       4C39D8           CMP RAX, R11
+; 90C:       0F8D45020000     JGE L24
+; 912:       488D4204         LEA RAX, [RDX+4]
+; 916:       493B42F9         CMP RAX, [R10-7]
+; 91A:       0F835E020000     JAE L29
+; 920:       48D1F8           SAR RAX, 1
+; 923:       410FB6440201     MOVZX EAX, BYTE PTR [R10+RAX+1]
+; 929:       D1E0             SHL EAX, 1
+; 92B: L4:   49C1E610         SHL R14, 16
+; 92F:       48C1E108         SHL RCX, 8
+; 933:       4909CE           OR R14, RCX
+; 936:       4909C6           OR R14, RAX
+; 939:       4C8B05C8FEFFFF   MOV R8, [RIP-312]               ; 'HUNCHEN3::+WS-B64-ALPHABET+
+; 940:       418B40F5         MOV EAX, [R8-11]
+; 944:       4A8B0428         MOV RAX, [RAX+R13]
+; 948:       4883F8FF         CMP RAX, -1
+; 94C:       490F444001       CMOVE RAX, [R8+1]
+; 951:       3C09             CMP AL, 9
+; 953:       0F8429020000     JE L30
+; 959:       4C8D40F1         LEA R8, [RAX-15]
+; 95D:       41F6C00F         TEST R8B, 15
+; 961:       750B             JNE L5
+; 963:       458A00           MOV R8B, [R8]
+; 966:       4180E8E1         SUB R8B, -31
+; 96A:       4180F80D         CMP R8B, 13
+; 96E: L5:   0F83E0010000     JAE L23
+; 974:       498BF6           MOV RSI, R14
+; 977:       48C1FE12         SAR RSI, 18
+; 97B:       4883E6FE         AND RSI, -2
+; 97F:       488BF8           MOV RDI, RAX
+; 982:       E8B926EBFE       CALL #xB800001040               ; SB-KERNEL:%DATA-VECTOR-AND-INDEX/CHECK-BOUND
+; 987:       807FF1E1         CMP BYTE PTR [RDI-15], -31
+; 98B:       0F84B6010000     JE L22
+; 991:       8B447701         MOV EAX, [RDI+RSI*2+1]
+; 995: L6:   4C3B4BF9         CMP R9, [RBX-7]
+; 999:       0F83E6010000     JAE L31
+; 99F:       4289444B01       MOV [RBX+R9*2+1], EAX
+; 9A4:       4D8D7902         LEA R15, [R9+2]
+; 9A8:       4C8B0559FEFFFF   MOV R8, [RIP-423]               ; 'HUNCHEN3::+WS-B64-ALPHABET+
+; 9AF:       418B40F5         MOV EAX, [R8-11]
+; 9B3:       4A8B0428         MOV RAX, [RAX+R13]
+; 9B7:       4883F8FF         CMP RAX, -1
+; 9BB:       490F444001       CMOVE RAX, [R8+1]
+; 9C0:       3C09             CMP AL, 9
+; 9C2:       0F84C1010000     JE L32
+; 9C8:       4C8D40F1         LEA R8, [RAX-15]
+; 9CC:       41F6C00F         TEST R8B, 15
+; 9D0:       750B             JNE L7
+; 9D2:       458A00           MOV R8B, [R8]
+; 9D5:       4180E8E1         SUB R8B, -31
+; 9D9:       4180F80D         CMP R8B, 13
+; 9DD: L7:   0F8361010000     JAE L21
+; 9E3:       418BF6           MOV ESI, R14D
+; 9E6:       C1EE0C           SHR ESI, 12
+; 9E9:       83E67E           AND ESI, 126
+; 9EC:       488BF8           MOV RDI, RAX
+; 9EF:       E84C26EBFE       CALL #xB800001040               ; SB-KERNEL:%DATA-VECTOR-AND-INDEX/CHECK-BOUND
+; 9F4:       807FF1E1         CMP BYTE PTR [RDI-15], -31
+; 9F8:       0F8439010000     JE L20
+; 9FE:       8B447701         MOV EAX, [RDI+RSI*2+1]
+; A02: L8:   4C3B7BF9         CMP R15, [RBX-7]
+; A06:       0F8380010000     JAE L33
+; A0C:       4289447B01       MOV [RBX+R15*2+1], EAX
+; A11:       4D8D7904         LEA R15, [R9+4]
+; A15:       488D4202         LEA RAX, [RDX+2]
+; A19:       4C39D8           CMP RAX, R11
+; A1C:       0F8CAE000000     JL L16
+; A22:       B83D000000       MOV EAX, 61
+; A27: L9:   4C3B7BF9         CMP R15, [RBX-7]
+; A2B:       0F835F010000     JAE L34
+; A31:       4289447B01       MOV [RBX+R15*2+1], EAX
+; A36:       4D8D7906         LEA R15, [R9+6]
+; A3A:       488D4204         LEA RAX, [RDX+4]
+; A3E:       4C39D8           CMP RAX, R11
+; A41:       0F8D82000000     JGE L15
+; A47:       4C8B05BAFDFFFF   MOV R8, [RIP-582]               ; 'HUNCHEN3::+WS-B64-ALPHABET+
+; A4E:       418B40F5         MOV EAX, [R8-11]
+; A52:       4A8B0428         MOV RAX, [RAX+R13]
+; A56:       4883F8FF         CMP RAX, -1
+; A5A:       490F444001       CMOVE RAX, [R8+1]
+; A5F:       3C09             CMP AL, 9
+; A61:       0F842D010000     JE L35
+; A67:       4C8D40F1         LEA R8, [RAX-15]
+; A6B:       41F6C00F         TEST R8B, 15
+; A6F:       750B             JNE L10
+; A71:       458A00           MOV R8B, [R8]
+; A74:       4180E8E1         SUB R8B, -31
+; A78:       4180F80D         CMP R8B, 13
+; A7C: L10:  7348             JAE L14
+; A7E:       418BF6           MOV ESI, R14D
+; A81:       83E67E           AND ESI, 126
+; A84:       488BF8           MOV RDI, RAX
+; A87:       E8B425EBFE       CALL #xB800001040               ; SB-KERNEL:%DATA-VECTOR-AND-INDEX/CHECK-BOUND
+; A8C:       807FF1E1         CMP BYTE PTR [RDI-15], -31
+; A90:       742A             JE L13
+; A92:       8B447701         MOV EAX, [RDI+RSI*2+1]
+; A96: L11:  4C3B7BF9         CMP R15, [RBX-7]
+; A9A:       0F83F7000000     JAE L36
+; AA0:       4289447B01       MOV [RBX+R15*2+1], EAX
+; AA5:       4983C108         ADD R9, 8
+; AA9:       4883C206         ADD RDX, 6
+; AAD: L12:  4C39DA           CMP RDX, R11
+; AB0:       0F8C1AFEFFFF     JL L2
+; AB6:       488BFB           MOV RDI, RBX
+; AB9:       C9               LEAVE
+; ABA:       F8               CLC
+; ABB:       C3               RET
+; ABC: L13:  48D1FE           SAR RSI, 1
+; ABF:       0FB6443701       MOVZX EAX, BYTE PTR [RDI+RSI+1]
+; AC4:       EBD0             JMP L11
+; AC6: L14:  CC5F             INT3 95                         ; OBJECT-NOT-STRING-ERROR
+; AC8:       00               BYTE #X00                       ; RAX(d)
+; AC9: L15:  B83D000000       MOV EAX, 61
+; ACE:       EBC6             JMP L11
+; AD0: L16:  4C8B0531FDFFFF   MOV R8, [RIP-719]               ; 'HUNCHEN3::+WS-B64-ALPHABET+
+; AD7:       418B40F5         MOV EAX, [R8-11]
+; ADB:       4A8B0428         MOV RAX, [RAX+R13]
+; ADF:       4883F8FF         CMP RAX, -1
+; AE3:       490F444001       CMOVE RAX, [R8+1]
+; AE8:       3C09             CMP AL, 9
+; AEA:       0F84AB000000     JE L37
+; AF0:       4C8D40F1         LEA R8, [RAX-15]
+; AF4:       41F6C00F         TEST R8B, 15
+; AF8:       750B             JNE L17
+; AFA:       458A00           MOV R8B, [R8]
+; AFD:       4180E8E1         SUB R8B, -31
+; B01:       4180F80D         CMP R8B, 13
+; B05: L17:  732D             JAE L19
+; B07:       418BF6           MOV ESI, R14D
+; B0A:       C1EE06           SHR ESI, 6
+; B0D:       83E67E           AND ESI, 126
+; B10:       488BF8           MOV RDI, RAX
+; B13:       E82825EBFE       CALL #xB800001040               ; SB-KERNEL:%DATA-VECTOR-AND-INDEX/CHECK-BOUND
+; B18:       807FF1E1         CMP BYTE PTR [RDI-15], -31
+; B1C:       7409             JE L18
+; B1E:       8B447701         MOV EAX, [RDI+RSI*2+1]
+; B22:       E900FFFFFF       JMP L9
+; B27: L18:  48D1FE           SAR RSI, 1
+; B2A:       0FB6443701       MOVZX EAX, BYTE PTR [RDI+RSI+1]
+; B2F:       E9F3FEFFFF       JMP L9
+; B34: L19:  CC5F             INT3 95                         ; OBJECT-NOT-STRING-ERROR
+; B36:       00               BYTE #X00                       ; RAX(d)
+; B37: L20:  48D1FE           SAR RSI, 1
+; B3A:       0FB6443701       MOVZX EAX, BYTE PTR [RDI+RSI+1]
+; B3F:       E9BEFEFFFF       JMP L8
+; B44: L21:  CC5F             INT3 95                         ; OBJECT-NOT-STRING-ERROR
+; B46:       00               BYTE #X00                       ; RAX(d)
+; B47: L22:  48D1FE           SAR RSI, 1
+; B4A:       0FB6443701       MOVZX EAX, BYTE PTR [RDI+RSI+1]
+; B4F:       E941FEFFFF       JMP L6
+; B54: L23:  CC5F             INT3 95                         ; OBJECT-NOT-STRING-ERROR
+; B56:       00               BYTE #X00                       ; RAX(d)
+; B57: L24:  31C0             XOR EAX, EAX
+; B59:       E9CDFDFFFF       JMP L4
+; B5E: L25:  31C9             XOR ECX, ECX
+; B60:       E9A0FDFFFF       JMP L3
+; B65: L26:  CC86             INT3 134                        ; OBJECT-NOT-INDEX-ERROR
+; B67:       09               BYTE #X09                       ; RDX(a)
+; B68:       CC0F             INT3 15                         ; Invalid argument count trap
+; B6A: L27:  4929D8           SUB R8, RBX
+; B6D:       4150             PUSH R8
+; B6F:       E81C1AEBFE       CALL #xB800000590               ; SB-VM::ALLOC-TRAMP
+; B74:       5B               POP RBX
+; B75:       E939FDFFFF       JMP L0
+; B7A: L28:  CC24             INT3 36                         ; INVALID-VECTOR-INDEX-ERROR
+; B7C:       28               BYTE #X28                       ; R10(d)
+; B7D:       01               BYTE #X01                       ; RAX(a)
+; B7E: L29:  CC24             INT3 36                         ; INVALID-VECTOR-INDEX-ERROR
+; B80:       28               BYTE #X28                       ; R10(d)
+; B81:       01               BYTE #X01                       ; RAX(a)
+; B82: L30:  CC19             INT3 25                         ; UNBOUND-SYMBOL-ERROR
+; B84:       20               BYTE #X20                       ; R8(d)
+; B85: L31:  CC24             INT3 36                         ; INVALID-VECTOR-INDEX-ERROR
+; B87:       0C               BYTE #X0C                       ; RBX(d)
+; B88:       25               BYTE #X25                       ; R9(a)
+; B89: L32:  CC19             INT3 25                         ; UNBOUND-SYMBOL-ERROR
+; B8B:       20               BYTE #X20                       ; R8(d)
+; B8C: L33:  CC24             INT3 36                         ; INVALID-VECTOR-INDEX-ERROR
+; B8E:       0C               BYTE #X0C                       ; RBX(d)
+; B8F:       3D               BYTE #X3D                       ; R15(a)
+; B90: L34:  CC24             INT3 36                         ; INVALID-VECTOR-INDEX-ERROR
+; B92:       0C               BYTE #X0C                       ; RBX(d)
+; B93:       3D               BYTE #X3D                       ; R15(a)
+; B94: L35:  CC19             INT3 25                         ; UNBOUND-SYMBOL-ERROR
+; B96:       20               BYTE #X20                       ; R8(d)
+; B97: L36:  CC24             INT3 36                         ; INVALID-VECTOR-INDEX-ERROR
+; B99:       0C               BYTE #X0C                       ; RBX(d)
+; B9A:       3D               BYTE #X3D                       ; R15(a)
+; B9B: L37:  CC19             INT3 25                         ; UNBOUND-SYMBOL-ERROR
+; B9D:       20               BYTE #X20                       ; R8(d)
+
+
+===== BASE64URL-DECODE =====
+; disassembly for HUNCHEN3::BASE64URL-DECODE
+; Size: 754 bytes. Origin: #xB8011108F0                       ; HUNCHEN3::BASE64URL-DECODE
+; 8F0:       488B45F8         MOV RAX, [RBP-8]
+; 8F4:       488B40F9         MOV RAX, [RAX-7]
+; 8F8:       EB2E             JMP L2
+; 8FA:       660F1F440000     NOP
+; 900: L0:   488D70FE         LEA RSI, [RAX-2]
+; 904:       488B7DF8         MOV RDI, [RBP-8]
+; 908:       E83307EFFE       CALL #xB800001040               ; SB-KERNEL:%DATA-VECTOR-AND-INDEX/CHECK-BOUND
+; 90D:       807FF1E1         CMP BYTE PTR [RDI-15], -31
+; 911:       0F85A9020000     JNE L20
+; 917:       48D1FE           SAR RSI, 1
+; 91A:       0FB64C3701       MOVZX ECX, BYTE PTR [RDI+RSI+1]
+; 91F: L1:   83F93D           CMP ECX, 61
+; 922:       750F             JNE L3
+; 924:       4883C0FE         ADD RAX, -2
+; 928: L2:   488BC8           MOV RCX, RAX
+; 92B:       48D1F9           SAR RCX, 1
+; 92E:       4885C9           TEST RCX, RCX
+; 931:       75CD             JNE L0
+; 933: L3:   488945E8         MOV [RBP-24], RAX
+; 937:       488D0440         LEA RAX, [RAX+RAX*2]
+; 93B:       48C1F802         SAR RAX, 2
+; 93F:       4883E0FE         AND RAX, -2
+; 943:       488D480E         LEA RCX, [RAX+14]
+; 947:       48C1F903         SAR RCX, 3
+; 94B:       4883E1FE         AND RCX, -2
+; 94F:       488D148D1F000000 LEA RDX, [RCX*4+31]
+; 957:       4883E2F0         AND RDX, -16
+; 95B:       4D896D28         MOV [R13+40], R13               ; thread.pseudo-atomic-bits
+; 95F:       4D8B4570         MOV R8, [R13+112]               ; thread.mixed-tlab
+; 963:       490FC1D0         XADD R8, RDX
+; 967:       4D3B4578         CMP R8, [R13+120]
+; 96B:       0F875A020000     JA L21
+; 971:       4D894570         MOV [R13+112], R8               ; thread.mixed-tlab
+; 975: L4:   C6029D           MOV BYTE PTR [RDX], -99
+; 978:       48894208         MOV [RDX+8], RAX
+; 97C:       80CA0F           OR DL, 15
+; 97F:       4D316D28         XOR [R13+40], R13               ; thread.pseudo-atomic-bits
+; 983:       7402             JE L5
+; 985:       0F0B             UD2
+; 987: L5:   488955F0         MOV [RBP-16], RDX
+; 98B:       31D2             XOR EDX, EDX
+; 98D:       4531C9           XOR R9D, R9D
+; 990:       4531DB           XOR R11D, R11D
+; 993:       4531D2           XOR R10D, R10D
+; 996:       E999010000       JMP L12
+; 99B:       0F1F440000       NOP
+; 9A0: L6:   488B7DF8         MOV RDI, [RBP-8]
+; 9A4:       498BF2           MOV RSI, R10
+; 9A7:       E89406EFFE       CALL #xB800001040               ; SB-KERNEL:%DATA-VECTOR-AND-INDEX/CHECK-BOUND
+; 9AC:       807FF1E1         CMP BYTE PTR [RDI-15], -31
+; 9B0:       0F8501020000     JNE L19
+; 9B6:       48D1FE           SAR RSI, 1
+; 9B9:       0FB6443701       MOVZX EAX, BYTE PTR [RDI+RSI+1]
+; 9BE: L7:   D1E0             SHL EAX, 1
+; 9C0:       488BF0           MOV RSI, RAX
+; 9C3:       3D00010000       CMP EAX, 256
+; 9C8:       0F8DDD010000     JGE L18
+; 9CE:       4C894DD8         MOV [RBP-40], R9
+; 9D2:       4C895DE0         MOV [RBP-32], R11
+; 9D6:       4C8955D0         MOV [RBP-48], R10
+; 9DA:       488955C8         MOV [RBP-56], RDX
+; 9DE:       4C8B059BFEFFFF   MOV R8, [RIP-357]               ; 'HUNCHEN3::+BASE64URL-DECODE-TABLE+
+; 9E5:       418B78F5         MOV EDI, [R8-11]
+; 9E9:       4A8B3C2F         MOV RDI, [RDI+R13]
+; 9ED:       4883FFFF         CMP RDI, -1
+; 9F1:       490F447801       CMOVE RDI, [R8+1]
+; 9F6:       4080FF09         CMP DIL, 9
+; 9FA:       0F84DB010000     JE L22
+; A00:       4883EC10         SUB RSP, 16
+; A04:       48892C24         MOV [RSP], RBP
+; A08:       488BEC           MOV RBP, RSP
+; A0B:       FF15BFFE9EFE     CALL [RIP-23134529]             ; SB-KERNEL:VECTOR-HAIRY-DATA-VECTOR-REF/CHECK-BOUNDS
+; A11:       488B55C8         MOV RDX, [RBP-56]
+; A15:       4C8B55D0         MOV R10, [RBP-48]
+; A19:       4C8B5DE0         MOV R11, [RBP-32]
+; A1D:       4C8B4DD8         MOV R9, [RBP-40]
+; A21:       4C8D8700010000   LEA R8, [RDI+256]
+; A28:       49F7C001FEFFFF   TEST R8, -511
+; A2F:       0F8573010000     JNE L17
+; A35:       488BF7           MOV RSI, RDI
+; A38: L8:   85F6             TEST ESI, ESI
+; A3A:       0F883F010000     JS L16
+; A40:       4C8955D0         MOV [RBP-48], R10
+; A44:       4C895DE0         MOV [RBP-32], R11
+; A48:       4C894DD8         MOV [RBP-40], R9
+; A4C:       488BC2           MOV RAX, RDX
+; A4F:       48D1F8           SAR RAX, 1
+; A52:       B940000000       MOV ECX, 64
+; A57:       48F7E9           IMUL RCX
+; A5A:       41B001           MOV R8B, 1
+; A5D:       700B             JO L9
+; A5F:       488BC8           MOV RCX, RAX
+; A62:       48D1E1           SHL RCX, 1
+; A65:       710D             JNO L10
+; A67:       4531C0           XOR R8D, R8D
+; A6A: L9:   52               PUSH RDX
+; A6B:       50               PUSH RAX
+; A6C:       418AC8           MOV CL, R8B
+; A6F:       E8FC0AEFFE       CALL #xB800001570               ; SB-VM::BIGNUM-TO-RCX
+; A74: L10:  4883EC10         SUB RSP, 16
+; A78:       488BF9           MOV RDI, RCX
+; A7B:       48892C24         MOV [RSP], RBP
+; A7F:       488BEC           MOV RBP, RSP
+; A82:       FF1518F99EFE     CALL [RIP-23135976]             ; SB-KERNEL:TWO-ARG-IOR
+; A88:       4C8B4DD8         MOV R9, [RBP-40]
+; A8C:       4C8B5DE0         MOV R11, [RBP-32]
+; A90:       4C8B55D0         MOV R10, [RBP-48]
+; A94:       40F6C701         TEST DIL, 1
+; A98:       0F85DE000000     JNE L15
+; A9E:       488BD7           MOV RDX, RDI
+; AA1:       4983C10C         ADD R9, 12
+; AA5:       4983F910         CMP R9, 16
+; AA9:       0F8C81000000     JL L11
+; AAF:       498BC1           MOV RAX, R9
+; AB2:       4883C0F0         ADD RAX, -16
+; AB6:       4C8BC8           MOV R9, RAX
+; AB9:       483D80000000     CMP RAX, 128
+; ABF:       B97E000000       MOV ECX, 126
+; AC4:       480F4CC8         CMOVL RCX, RAX
+; AC8:       4C894DD8         MOV [RBP-40], R9
+; ACC:       4C8955D0         MOV [RBP-48], R10
+; AD0:       48D1F9           SAR RCX, 1
+; AD3:       488BC2           MOV RAX, RDX
+; AD6:       48D3F8           SAR RAX, CL
+; AD9:       25FE010000       AND EAX, 510
+; ADE:       488B4DF0         MOV RCX, [RBP-16]
+; AE2:       4C3B59F9         CMP R11, [RCX-7]
+; AE6:       0F83F2000000     JAE L23
+; AEC:       498BCB           MOV RCX, R11
+; AEF:       48D1F9           SAR RCX, 1
+; AF2:       48D1F8           SAR RAX, 1
+; AF5:       488B5DF0         MOV RBX, [RBP-16]
+; AF9:       88440B01         MOV [RBX+RCX+1], AL
+; AFD:       4983C302         ADD R11, 2
+; B01:       4C895DE0         MOV [RBP-32], R11
+; B05:       498BF9           MOV RDI, R9
+; B08:       4883EC10         SUB RSP, 16
+; B0C:       31F6             XOR ESI, ESI
+; B0E:       48892C24         MOV [RSP], RBP
+; B12:       488BEC           MOV RBP, RSP
+; B15:       FF150DFF9EFE     CALL [RIP-23134451]             ; SB-KERNEL:%LDB
+; B1B:       4C8B55D0         MOV R10, [RBP-48]
+; B1F:       4C8B4DD8         MOV R9, [RBP-40]
+; B23:       4C8B5DE0         MOV R11, [RBP-32]
+; B27:       40F6C701         TEST DIL, 1
+; B2B:       754C             JNE L14
+; B2D:       488BD7           MOV RDX, RDI
+; B30: L11:  4983C202         ADD R10, 2
+; B34: L12:  4C3B55E8         CMP R10, [RBP-24]
+; B38:       0F8C62FEFFFF     JL L6
+; B3E:       488BC2           MOV RAX, RDX
+; B41:       48D1F8           SAR RAX, 1
+; B44:       4885C0           TEST RAX, RAX
+; B47:       7507             JNE L13
+; B49:       488B7DF0         MOV RDI, [RBP-16]
+; B4D:       C9               LEAVE
+; B4E:       F8               CLC
+; B4F:       C3               RET
+; B50: L13:  4883EC10         SUB RSP, 16
+; B54:       488B3D2DFDFFFF   MOV RDI, [RIP-723]              ; 'HUNCHEN3::FRAME-ERROR
+; B5B:       BE2F010250       MOV ESI, #x5002012F             ; ':MESSAGE
+; B60:       488B1531FDFFFF   MOV RDX, [RIP-719]              ; "nonzero base64url pad bits"
+; B67:       B906000000       MOV ECX, 6
+; B6C:       48892C24         MOV [RSP], RBP
+; B70:       488BEC           MOV RBP, RSP
+; B73:       FF1537F69EFE     CALL [RIP-23136713]             ; ERROR
+; B79: L14:  CC5D             INT3 93                         ; OBJECT-NOT-FIXNUM-ERROR
+; B7B:       1C               BYTE #X1C                       ; RDI(d)
+; B7C: L15:  CC5D             INT3 93                         ; OBJECT-NOT-FIXNUM-ERROR
+; B7E:       1C               BYTE #X1C                       ; RDI(d)
+; B7F: L16:  4883EC10         SUB RSP, 16
+; B83:       488B3DFEFCFFFF   MOV RDI, [RIP-770]              ; 'HUNCHEN3::FRAME-ERROR
+; B8A:       BE2F010250       MOV ESI, #x5002012F             ; ':MESSAGE
+; B8F:       488B150AFDFFFF   MOV RDX, [RIP-758]              ; "bad base64url character"
+; B96:       B906000000       MOV ECX, 6
+; B9B:       48892C24         MOV [RSP], RBP
+; B9F:       488BEC           MOV RBP, RSP
+; BA2:       FF1508F69EFE     CALL [RIP-23136760]             ; ERROR
+; BA8: L17:  CCAF             INT3 175                        ; OBJECT-NOT-SIGNED-BYTE-8-ERROR
+; BAA:       1C               BYTE #X1C                       ; RDI(d)
+; BAB: L18:  48C7C6FEFFFFFF   MOV RSI, -2
+; BB2:       E981FEFFFF       JMP L8
+; BB7: L19:  8B447701         MOV EAX, [RDI+RSI*2+1]
+; BBB:       E9FEFDFFFF       JMP L7
+; BC0: L20:  8B4C7701         MOV ECX, [RDI+RSI*2+1]
+; BC4:       E956FDFFFF       JMP L1
+; BC9:       CC0F             INT3 15                         ; Invalid argument count trap
+; BCB: L21:  4929D0           SUB R8, RDX
+; BCE:       4150             PUSH R8
+; BD0:       E8BBF9EEFE       CALL #xB800000590               ; SB-VM::ALLOC-TRAMP
+; BD5:       5A               POP RDX
+; BD6:       E99AFDFFFF       JMP L4
+; BDB: L22:  CC19             INT3 25                         ; UNBOUND-SYMBOL-ERROR
+; BDD:       20               BYTE #X20                       ; R8(d)
+; BDE: L23:  CC24             INT3 36                         ; INVALID-VECTOR-INDEX-ERROR
+; BE0:       04               BYTE #X04                       ; RCX(d)
+; BE1:       2D               BYTE #X2D                       ; R11(a)
+
+
+===== QPACK-DECODE-BLOCK =====
+; disassembly for HUNCHEN3:QPACK-DECODE-BLOCK
+; Size: 2863 bytes. Origin: #xB801144F58                      ; HUNCHEN3:QPACK-DECODE-BLOCK
+; 4F58:       488D5C24F0       LEA RBX, [RSP-16]
+; 4F5D:       4883EC20         SUB RSP, 32
+; 4F61:       488B75F0         MOV RSI, [RBP-16]
+; 4F65:       488BFE           MOV RDI, RSI
+; 4F68:       BE10000000       MOV ESI, 16
+; 4F6D:       BAFFD30150       MOV EDX, #x5001D3FF            ; ':START
+; 4F72:       48C743F000000000 MOV QWORD PTR [RBX-16], 0
+; 4F7A:       B908000000       MOV ECX, 8
+; 4F7F:       48892B           MOV [RBX], RBP
+; 4F82:       488BEB           MOV RBP, RBX
+; 4F85:       FF158DDA9CFE     CALL [RIP-23274867]            ; HUNCHEN3::HPACK-DECODE-INTEGER
+; 4F8B:       488BE3           MOV RSP, RBX
+; 4F8E:       4C8BD7           MOV R10, RDI
+; 4F91:       4C8955E0         MOV [RBP-32], R10
+; 4F95:       4C8BCE           MOV R9, RSI
+; 4F98:       4C894DE8         MOV [RBP-24], R9
+; 4F9C:       498BC1           MOV RAX, R9
+; 4F9F:       488D5C24F0       LEA RBX, [RSP-16]
+; 4FA4:       4883EC20         SUB RSP, 32
+; 4FA8:       488B7DF0         MOV RDI, [RBP-16]
+; 4FAC:       BE0E000000       MOV ESI, 14
+; 4FB1:       BAFFD30150       MOV EDX, #x5001D3FF            ; ':START
+; 4FB6:       488943F0         MOV [RBX-16], RAX
+; 4FBA:       B908000000       MOV ECX, 8
+; 4FBF:       48892B           MOV [RBX], RBP
+; 4FC2:       488BEB           MOV RBP, RBX
+; 4FC5:       FF154DDA9CFE     CALL [RIP-23274931]            ; HUNCHEN3::HPACK-DECODE-INTEGER
+; 4FCB:       488BE3           MOV RSP, RBX
+; 4FCE:       4C8B55E0         MOV R10, [RBP-32]
+; 4FD2:       4C8B4DE8         MOV R9, [RBP-24]
+; 4FD6:       488BCF           MOV RCX, RDI
+; 4FD9:       4C8BDE           MOV R11, RSI
+; 4FDC:       488B45F0         MOV RAX, [RBP-16]
+; 4FE0:       4C3B48F9         CMP R9, [RAX-7]
+; 4FE4:       0F83F2090000     JAE L56
+; 4FEA:       498BF1           MOV RSI, R9
+; 4FED:       48D1FE           SAR RSI, 1
+; 4FF0:       488B45F0         MOV RAX, [RBP-16]
+; 4FF4:       0FB6443001       MOVZX EAX, BYTE PTR [RAX+RSI+1]
+; 4FF9:       A880             TEST AL, -128
+; 4FFB:       498D442488       LEA RAX, [R12-120]             ; T
+; 5000:       490F44C4         CMOVE RAX, R12                 ; NIL
+; 5004:       498BFA           MOV RDI, R10
+; 5007:       48D1FF           SAR RDI, 1
+; 500A:       4885FF           TEST RDI, RDI
+; 500D:       498BFA           MOV RDI, R10
+; 5010:       41B800000000     MOV R8D, 0
+; 5016:       490F44F8         CMOVE RDI, R8
+; 501A:       48897DE8         MOV [RBP-24], RDI
+; 501E:       4438E0           CMP AL, R12B                   ; NIL
+; 5021:       0F8598090000     JNE L55
+; 5027:       488BC7           MOV RAX, RDI
+; 502A:       4801C8           ADD RAX, RCX
+; 502D:       0F80AD090000     JO L57
+; 5033: L0:   488945E0         MOV [RBP-32], RAX
+; 5037:       488B45F0         MOV RAX, [RBP-16]
+; 503B:       488B40F9         MOV RAX, [RAX-7]
+; 503F:       488945D8         MOV [RBP-40], RAX
+; 5043:       4C8965D0         MOV [RBP-48], R12              ; NIL
+; 5047:       488B45F8         MOV RAX, [RBP-8]
+; 504B:       448D40FD         LEA R8D, [RAX-3]
+; 504F:       41F6C00F         TEST R8B, 15
+; 5053:       0F855E090000     JNE L54
+; 5059:       448B4001         MOV R8D, [RAX+1]
+; 505D:       41817855A7010000 CMP DWORD PTR [R8+85], 423
+; 5065:       0F854C090000     JNE L54
+; 506B:       488B45F8         MOV RAX, [RBP-8]
+; 506F:       488B4025         MOV RAX, [RAX+37]
+; 5073:       A801             TEST AL, 1
+; 5075:       0F8539090000     JNE L53
+; 507B:       4839C7           CMP RDI, RAX
+; 507E:       0F8F07090000     JG L52
+; 5084:       E93D060000       JMP L29
+; 5089:       0F1F8000000000   NOP
+; 5090: L1:   4D85DB           TEST R11, R11
+; 5093:       0F88EF080000     JS L51
+; 5099:       498BC3           MOV RAX, R11
+; 509C:       48D1F8           SAR RAX, 1
+; 509F:       488B4DF0         MOV RCX, [RBP-16]
+; 50A3:       440FB64C0101     MOVZX R9D, BYTE PTR [RCX+RAX+1]
+; 50A9:       41F6C180         TEST R9B, -128
+; 50AD:       0F85A8010000     JNE L11
+; 50B3:       41F6C140         TEST R9B, 64
+; 50B7:       0F8446050000     JE L26
+; 50BD: L2:   41F6C140         TEST R9B, 64
+; 50C1:       0F8527040000     JNE L21
+; 50C7:       41F6C140         TEST R9B, 64
+; 50CB:       0F84F8020000     JE L17
+; 50D1: L3:   4C895DC0         MOV [RBP-64], R11
+; 50D5:       498BC3           MOV RAX, R11
+; 50D8:       488D5C24F0       LEA RBX, [RSP-16]
+; 50DD:       4883EC20         SUB RSP, 32
+; 50E1:       488B7DF0         MOV RDI, [RBP-16]
+; 50E5:       BE06000000       MOV ESI, 6
+; 50EA:       BAFFD30150       MOV EDX, #x5001D3FF            ; ':START
+; 50EF:       488943F0         MOV [RBX-16], RAX
+; 50F3:       B908000000       MOV ECX, 8
+; 50F8:       48892B           MOV [RBX], RBP
+; 50FB:       488BEB           MOV RBP, RBX
+; 50FE:       FF1514D99CFE     CALL [RIP-23275244]            ; HUNCHEN3::HPACK-DECODE-INTEGER
+; 5104:       488BE3           MOV RSP, RBX
+; 5107:       4C8B5DC0         MOV R11, [RBP-64]
+; 510B:       488BD6           MOV RDX, RSI
+; 510E:       4C8BFA           MOV R15, RDX
+; 5111:       498BC3           MOV RAX, R11
+; 5114:       48D1F8           SAR RAX, 1
+; 5117:       488B4DF0         MOV RCX, [RBP-16]
+; 511B:       0FB6440101       MOVZX EAX, BYTE PTR [RCX+RAX+1]
+; 5120:       A804             TEST AL, 4
+; 5122:       4D8D4C2488       LEA R9, [R12-120]              ; T
+; 5127:       4D0F44CC         CMOVE R9, R12                  ; NIL
+; 512B:       488955A8         MOV [RBP-88], RDX
+; 512F:       4C897DA0         MOV [RBP-96], R15
+; 5133:       4C894D98         MOV [RBP-104], R9
+; 5137:       4C8BF2           MOV R14, RDX
+; 513A:       4901FE           ADD R14, RDI
+; 513D:       0F80A0080000     JO L58
+; 5143:       4C8975B8         MOV [RBP-72], R14
+; 5147:       4D8BD6           MOV R10, R14
+; 514A:       4C8955B0         MOV [RBP-80], R10
+; 514E:       4883EC10         SUB RSP, 16
+; 5152:       488B7DF0         MOV RDI, [RBP-16]
+; 5156:       498BF2           MOV RSI, R10
+; 5159:       B904000000       MOV ECX, 4
+; 515E:       48892C24         MOV [RSP], RBP
+; 5162:       488BEC           MOV RBP, RSP
+; 5165:       FF158DE19CFE     CALL [RIP-23273075]            ; HUNCHEN3::QPACK-DECODE-STRING
+; 516B:       7206             JB L4
+; 516D:       498BF4           MOV RSI, R12                   ; NIL
+; 5170:       488BDC           MOV RBX, RSP
+; 5173: L4:   488BE3           MOV RSP, RBX
+; 5176:       4C8B4D98         MOV R9, [RBP-104]
+; 517A:       4C8B7DA0         MOV R15, [RBP-96]
+; 517E:       488B55A8         MOV RDX, [RBP-88]
+; 5182:       4C8B55B0         MOV R10, [RBP-80]
+; 5186:       4C8B75B8         MOV R14, [RBP-72]
+; 518A:       40F6C601         TEST SIL, 1
+; 518E:       0F85F1070000     JNE L50
+; 5194:       48897DC8         MOV [RBP-56], RDI
+; 5198:       4C8BDE           MOV R11, RSI
+; 519B:       4538E1           CMP R9B, R12B                  ; NIL
+; 519E:       0F857F060000     JNE L43
+; 51A4:       498BC6           MOV RAX, R14
+; 51A7:       4829D0           SUB RAX, RDX
+; 51AA:       0F8036080000     JO L59
+; 51B0:       4C8BC0           MOV R8, RAX
+; 51B3:       49C1E82D         SHR R8, 45
+; 51B7:       0F8563060000     JNE L42
+; 51BD:       488D4802         LEA RCX, [RAX+2]
+; 51C1:       48D1F9           SAR RCX, 1
+; 51C4:       4883E1FE         AND RCX, -2
+; 51C8:       488D1C8D1F000000 LEA RBX, [RCX*4+31]
+; 51D0:       4883E3F0         AND RBX, -16
+; 51D4:       4D896D28         MOV [R13+40], R13              ; thread.pseudo-atomic-bits
+; 51D8:       4D8B4570         MOV R8, [R13+112]              ; thread.mixed-tlab
+; 51DC:       490FC1D8         XADD R8, RBX
+; 51E0:       4D3B4578         CMP R8, [R13+120]
+; 51E4:       0F87FF070000     JA L60
+; 51EA:       4D894570         MOV [R13+112], R8              ; thread.mixed-tlab
+; 51EE: L5:   C603E5           MOV BYTE PTR [RBX], -27
+; 51F1:       48894308         MOV [RBX+8], RAX
+; 51F5:       80CB0F           OR BL, 15
+; 51F8:       4D316D28         XOR [R13+40], R13              ; thread.pseudo-atomic-bits
+; 51FC:       7402             JE L6
+; 51FE:       0F0B             UD2
+; 5200: L6:   488BCA           MOV RCX, RDX
+; 5203:       31D2             XOR EDX, EDX
+; 5205:       4C39F1           CMP RCX, R14
+; 5208:       0F8C7A050000     JL L41
+; 520E: L7:   488BC3           MOV RAX, RBX
+; 5211: L8:   4D896D28         MOV [R13+40], R13              ; thread.pseudo-atomic-bits
+; 5215:       4D8B4558         MOV R8, [R13+88]               ; thread.cons-tlab
+; 5219:       4D8D4820         LEA R9, [R8+32]
+; 521D:       4D3B4D60         CMP R9, [R13+96]
+; 5221:       0F87D2070000     JA L61
+; 5227:       4D894D58         MOV [R13+88], R9               ; thread.cons-tlab
+; 522B: L9:   4D8D4817         LEA R9, [R8+23]
+; 522F:       4D8908           MOV [R8], R9
+; 5232:       4C8B4DD0         MOV R9, [RBP-48]
+; 5236:       4D894808         MOV [R8+8], R9
+; 523A:       49894010         MOV [R8+16], RAX
+; 523E:       4C8B4DC8         MOV R9, [RBP-56]
+; 5242:       4D894818         MOV [R8+24], R9
+; 5246:       4180C807         OR R8B, 7
+; 524A:       4D316D28         XOR [R13+40], R13              ; thread.pseudo-atomic-bits
+; 524E:       7402             JE L10
+; 5250:       0F0B             UD2
+; 5252: L10:  4C8945D0         MOV [RBP-48], R8
+; 5256:       E96B040000       JMP L29
+; 525B: L11:  4C894DC8         MOV [RBP-56], R9
+; 525F:       498BC3           MOV RAX, R11
+; 5262:       488D5C24F0       LEA RBX, [RSP-16]
+; 5267:       4883EC20         SUB RSP, 32
+; 526B:       488B7DF0         MOV RDI, [RBP-16]
+; 526F:       BE0C000000       MOV ESI, 12
+; 5274:       BAFFD30150       MOV EDX, #x5001D3FF            ; ':START
+; 5279:       488943F0         MOV [RBX-16], RAX
+; 527D:       B908000000       MOV ECX, 8
+; 5282:       48892B           MOV [RBX], RBP
+; 5285:       488BEB           MOV RBP, RBX
+; 5288:       FF158AD79CFE     CALL [RIP-23275638]            ; HUNCHEN3::HPACK-DECODE-INTEGER
+; 528E:       488BE3           MOV RSP, RBX
+; 5291:       4C8B4DC8         MOV R9, [RBP-56]
+; 5295:       488BC7           MOV RAX, RDI
+; 5298:       4C8BDE           MOV R11, RSI
+; 529B:       41F6C140         TEST R9B, 64
+; 529F:       0F8493000000     JE L14
+; 52A5:       4C895DC0         MOV [RBP-64], R11
+; 52A9:       4883EC10         SUB RSP, 16
+; 52AD:       488BF8           MOV RDI, RAX
+; 52B0:       B902000000       MOV ECX, 2
+; 52B5:       48892C24         MOV [RSP], RBP
+; 52B9:       488BEC           MOV RBP, RSP
+; 52BC:       FF151EE09CFE     CALL [RIP-23273442]            ; HUNCHEN3::QPACK-STATIC-ENTRY
+; 52C2:       480F42E3         CMOVB RSP, RBX
+; 52C6:       4C8B5DC0         MOV R11, [RBP-64]
+; 52CA:       448D47F9         LEA R8D, [RDI-7]
+; 52CE:       41F6C00F         TEST R8B, 15
+; 52D2:       0F8580040000     JNE L39
+; 52D8:       488B4FF9         MOV RCX, [RDI-7]
+; 52DC:       488B4701         MOV RAX, [RDI+1]
+; 52E0:       448D40F9         LEA R8D, [RAX-7]
+; 52E4:       41F6C00F         TEST R8B, 15
+; 52E8:       0F8567040000     JNE L38
+; 52EE:       488B40F9         MOV RAX, [RAX-7]
+; 52F2:       4D896D28         MOV [R13+40], R13              ; thread.pseudo-atomic-bits
+; 52F6:       4D8B4558         MOV R8, [R13+88]               ; thread.cons-tlab
+; 52FA:       4D8D4820         LEA R9, [R8+32]
+; 52FE:       4D3B4D60         CMP R9, [R13+96]
+; 5302:       0F87FF060000     JA L62
+; 5308:       4D894D58         MOV [R13+88], R9               ; thread.cons-tlab
+; 530C: L12:  4D8D4817         LEA R9, [R8+23]
+; 5310:       4D8908           MOV [R8], R9
+; 5313:       4C8B4DD0         MOV R9, [RBP-48]
+; 5317:       4D894808         MOV [R8+8], R9
+; 531B:       49894810         MOV [R8+16], RCX
+; 531F:       49894018         MOV [R8+24], RAX
+; 5323:       4180C807         OR R8B, 7
+; 5327:       4D316D28         XOR [R13+40], R13              ; thread.pseudo-atomic-bits
+; 532B:       7402             JE L13
+; 532D:       0F0B             UD2
+; 532F: L13:  4C8945D0         MOV [RBP-48], R8
+; 5333:       E98E030000       JMP L29
+; 5338: L14:  4C895DC0         MOV [RBP-64], R11
+; 533C:       488B45E8         MOV RAX, [RBP-24]
+; 5340:       4829F8           SUB RAX, RDI
+; 5343:       0F80CC060000     JO L63
+; 5349:       488BF0           MOV RSI, RAX
+; 534C:       4883EE02         SUB RSI, 2
+; 5350:       0F80C2060000     JO L64
+; 5356:       4883EC10         SUB RSP, 16
+; 535A:       488B7DF8         MOV RDI, [RBP-8]
+; 535E:       B904000000       MOV ECX, 4
+; 5363:       48892C24         MOV [RSP], RBP
+; 5367:       488BEC           MOV RBP, RSP
+; 536A:       FF1590DF9CFE     CALL [RIP-23273584]            ; HUNCHEN3::QPACK-DYNAMIC-RESOLVE
+; 5370:       480F42E3         CMOVB RSP, RBX
+; 5374:       4C8B5DC0         MOV R11, [RBP-64]
+; 5378:       4C39E7           CMP RDI, R12                   ; NIL
+; 537B:       0F84D1030000     JE L37
+; 5381:       448D47F9         LEA R8D, [RDI-7]
+; 5385:       41F6C00F         TEST R8B, 15
+; 5389:       0F85C3030000     JNE L37
+; 538F:       4D896D28         MOV [R13+40], R13              ; thread.pseudo-atomic-bits
+; 5393:       4D8B4558         MOV R8, [R13+88]               ; thread.cons-tlab
+; 5397:       4D8D4810         LEA R9, [R8+16]
+; 539B:       4D3B4D60         CMP R9, [R13+96]
+; 539F:       0F8776060000     JA L65
+; 53A5:       4D894D58         MOV [R13+88], R9               ; thread.cons-tlab
+; 53A9: L15:  498938           MOV [R8], RDI
+; 53AC:       4C8B4DD0         MOV R9, [RBP-48]
+; 53B0:       4D894808         MOV [R8+8], R9
+; 53B4:       4180C807         OR R8B, 7
+; 53B8:       4D316D28         XOR [R13+40], R13              ; thread.pseudo-atomic-bits
+; 53BC:       7402             JE L16
+; 53BE:       0F0B             UD2
+; 53C0: L16:  4C8945D0         MOV [RBP-48], R8
+; 53C4:       E9FD020000       JMP L29
+; 53C9: L17:  41F6C120         TEST R9B, 32
+; 53CD:       0F85FEFCFFFF     JNE L3
+; 53D3:       41F6C110         TEST R9B, 16
+; 53D7:       0F85F4FCFFFF     JNE L3
+; 53DD:       498BC3           MOV RAX, R11
+; 53E0:       488D5C24F0       LEA RBX, [RSP-16]
+; 53E5:       4883EC20         SUB RSP, 32
+; 53E9:       488B7DF0         MOV RDI, [RBP-16]
+; 53ED:       BE06000000       MOV ESI, 6
+; 53F2:       BAFFD30150       MOV EDX, #x5001D3FF            ; ':START
+; 53F7:       488943F0         MOV [RBX-16], RAX
+; 53FB:       B908000000       MOV ECX, 8
+; 5400:       48892B           MOV [RBX], RBP
+; 5403:       488BEB           MOV RBP, RBX
+; 5406:       FF150CD69CFE     CALL [RIP-23276020]            ; HUNCHEN3::HPACK-DECODE-INTEGER
+; 540C:       488BE3           MOV RSP, RBX
+; 540F:       488BD7           MOV RDX, RDI
+; 5412:       488955B8         MOV [RBP-72], RDX
+; 5416:       4883EC10         SUB RSP, 16
+; 541A:       488B7DF0         MOV RDI, [RBP-16]
+; 541E:       B904000000       MOV ECX, 4
+; 5423:       48892C24         MOV [RSP], RBP
+; 5427:       488BEC           MOV RBP, RSP
+; 542A:       FF15C8DE9CFE     CALL [RIP-23273784]            ; HUNCHEN3::QPACK-DECODE-STRING
+; 5430:       7206             JB L18
+; 5432:       498BF4           MOV RSI, R12                   ; NIL
+; 5435:       488BDC           MOV RBX, RSP
+; 5438: L18:  488BE3           MOV RSP, RBX
+; 543B:       488B55B8         MOV RDX, [RBP-72]
+; 543F:       4C8BD7           MOV R10, RDI
+; 5442:       40F6C601         TEST SIL, 1
+; 5446:       0F8503030000     JNE L36
+; 544C:       4C8955C8         MOV [RBP-56], R10
+; 5450:       4C8BDE           MOV R11, RSI
+; 5453:       4C895DC0         MOV [RBP-64], R11
+; 5457:       488B45E0         MOV RAX, [RBP-32]
+; 545B:       488BF0           MOV RSI, RAX
+; 545E:       4801D6           ADD RSI, RDX
+; 5461:       0F80C2050000     JO L66
+; 5467:       4883EC10         SUB RSP, 16
+; 546B:       488B7DF8         MOV RDI, [RBP-8]
+; 546F:       B904000000       MOV ECX, 4
+; 5474:       48892C24         MOV [RSP], RBP
+; 5478:       488BEC           MOV RBP, RSP
+; 547B:       FF157FDE9CFE     CALL [RIP-23273857]            ; HUNCHEN3::QPACK-DYNAMIC-RESOLVE
+; 5481:       480F42E3         CMOVB RSP, RBX
+; 5485:       4C8B55C8         MOV R10, [RBP-56]
+; 5489:       4C8B5DC0         MOV R11, [RBP-64]
+; 548D:       4C39E7           CMP RDI, R12                   ; NIL
+; 5490:       0F84B6020000     JE L35
+; 5496:       448D47F9         LEA R8D, [RDI-7]
+; 549A:       41F6C00F         TEST R8B, 15
+; 549E:       0F85A8020000     JNE L35
+; 54A4:       488B47F9         MOV RAX, [RDI-7]
+; 54A8:       4D896D28         MOV [R13+40], R13              ; thread.pseudo-atomic-bits
+; 54AC:       4D8B4558         MOV R8, [R13+88]               ; thread.cons-tlab
+; 54B0:       4D8D4820         LEA R9, [R8+32]
+; 54B4:       4D3B4D60         CMP R9, [R13+96]
+; 54B8:       0F876E050000     JA L67
+; 54BE:       4D894D58         MOV [R13+88], R9               ; thread.cons-tlab
+; 54C2: L19:  4D8D4817         LEA R9, [R8+23]
+; 54C6:       4D8908           MOV [R8], R9
+; 54C9:       4C8B4DD0         MOV R9, [RBP-48]
+; 54CD:       4D894808         MOV [R8+8], R9
+; 54D1:       49894010         MOV [R8+16], RAX
+; 54D5:       4D895018         MOV [R8+24], R10
+; 54D9:       4180C807         OR R8B, 7
+; 54DD:       4D316D28         XOR [R13+40], R13              ; thread.pseudo-atomic-bits
+; 54E1:       7402             JE L20
+; 54E3:       0F0B             UD2
+; 54E5: L20:  4C8945D0         MOV [RBP-48], R8
+; 54E9:       E9D8010000       JMP L29
+; 54EE: L21:  4C895DC0         MOV [RBP-64], R11
+; 54F2:       498BC3           MOV RAX, R11
+; 54F5:       488D5C24F0       LEA RBX, [RSP-16]
+; 54FA:       4883EC20         SUB RSP, 32
+; 54FE:       488B7DF0         MOV RDI, [RBP-16]
+; 5502:       BE08000000       MOV ESI, 8
+; 5507:       BAFFD30150       MOV EDX, #x5001D3FF            ; ':START
+; 550C:       488943F0         MOV [RBX-16], RAX
+; 5510:       B908000000       MOV ECX, 8
+; 5515:       48892B           MOV [RBX], RBP
+; 5518:       488BEB           MOV RBP, RBX
+; 551B:       FF15F7D49CFE     CALL [RIP-23276297]            ; HUNCHEN3::HPACK-DECODE-INTEGER
+; 5521:       488BE3           MOV RSP, RBX
+; 5524:       4C8B5DC0         MOV R11, [RBP-64]
+; 5528:       4C8BCE           MOV R9, RSI
+; 552B:       488BC7           MOV RAX, RDI
+; 552E:       498BCB           MOV RCX, R11
+; 5531:       48D1F9           SAR RCX, 1
+; 5534:       488B55F0         MOV RDX, [RBP-16]
+; 5538:       0FB64C0A01       MOVZX ECX, BYTE PTR [RDX+RCX+1]
+; 553D:       F6C110           TEST CL, 16
+; 5540:       0F84A5010000     JE L33
+; 5546:       4C894DC8         MOV [RBP-56], R9
+; 554A:       4883EC10         SUB RSP, 16
+; 554E:       488BF8           MOV RDI, RAX
+; 5551:       B902000000       MOV ECX, 2
+; 5556:       48892C24         MOV [RSP], RBP
+; 555A:       488BEC           MOV RBP, RSP
+; 555D:       FF157DDD9CFE     CALL [RIP-23274115]            ; HUNCHEN3::QPACK-STATIC-ENTRY
+; 5563:       480F42E3         CMOVB RSP, RBX
+; 5567:       4C8B4DC8         MOV R9, [RBP-56]
+; 556B:       448D47F9         LEA R8D, [RDI-7]
+; 556F:       41F6C00F         TEST R8B, 15
+; 5573:       0F856F010000     JNE L32
+; 5579:       488B47F9         MOV RAX, [RDI-7]
+; 557D:       488BD0           MOV RDX, RAX
+; 5580:       498BF1           MOV RSI, R9
+; 5583: L22:  488955B8         MOV [RBP-72], RDX
+; 5587:       4883EC10         SUB RSP, 16
+; 558B:       488B7DF0         MOV RDI, [RBP-16]
+; 558F:       B904000000       MOV ECX, 4
+; 5594:       48892C24         MOV [RSP], RBP
+; 5598:       488BEC           MOV RBP, RSP
+; 559B:       FF1557DD9CFE     CALL [RIP-23274153]            ; HUNCHEN3::QPACK-DECODE-STRING
+; 55A1:       7206             JB L23
+; 55A3:       498BF4           MOV RSI, R12                   ; NIL
+; 55A6:       488BDC           MOV RBX, RSP
+; 55A9: L23:  488BE3           MOV RSP, RBX
+; 55AC:       488B55B8         MOV RDX, [RBP-72]
+; 55B0:       40F6C601         TEST SIL, 1
+; 55B4:       0F852B010000     JNE L31
+; 55BA:       4C8BDE           MOV R11, RSI
+; 55BD:       4D896D28         MOV [R13+40], R13              ; thread.pseudo-atomic-bits
+; 55C1:       4D8B4558         MOV R8, [R13+88]               ; thread.cons-tlab
+; 55C5:       4D8D4820         LEA R9, [R8+32]
+; 55C9:       4D3B4D60         CMP R9, [R13+96]
+; 55CD:       0F8767040000     JA L68
+; 55D3:       4D894D58         MOV [R13+88], R9               ; thread.cons-tlab
+; 55D7: L24:  4D8D4817         LEA R9, [R8+23]
+; 55DB:       4D8908           MOV [R8], R9
+; 55DE:       4C8B4DD0         MOV R9, [RBP-48]
+; 55E2:       4D894808         MOV [R8+8], R9
+; 55E6:       49895010         MOV [R8+16], RDX
+; 55EA:       49897818         MOV [R8+24], RDI
+; 55EE:       4180C807         OR R8B, 7
+; 55F2:       4D316D28         XOR [R13+40], R13              ; thread.pseudo-atomic-bits
+; 55F6:       7402             JE L25
+; 55F8:       0F0B             UD2
+; 55FA: L25:  4C8945D0         MOV [RBP-48], R8
+; 55FE:       E9C3000000       JMP L29
+; 5603: L26:  41F6C120         TEST R9B, 32
+; 5607:       0F85B0FAFFFF     JNE L2
+; 560D:       41F6C110         TEST R9B, 16
+; 5611:       0F84A6FAFFFF     JE L2
+; 5617:       498BC3           MOV RAX, R11
+; 561A:       488D5C24F0       LEA RBX, [RSP-16]
+; 561F:       4883EC20         SUB RSP, 32
+; 5623:       488B7DF0         MOV RDI, [RBP-16]
+; 5627:       BE08000000       MOV ESI, 8
+; 562C:       BAFFD30150       MOV EDX, #x5001D3FF            ; ':START
+; 5631:       488943F0         MOV [RBX-16], RAX
+; 5635:       B908000000       MOV ECX, 8
+; 563A:       48892B           MOV [RBX], RBP
+; 563D:       488BEB           MOV RBP, RBX
+; 5640:       FF15D2D39CFE     CALL [RIP-23276590]            ; HUNCHEN3::HPACK-DECODE-INTEGER
+; 5646:       488BE3           MOV RSP, RBX
+; 5649:       4C8BDE           MOV R11, RSI
+; 564C:       4C895DC0         MOV [RBP-64], R11
+; 5650:       488B45E0         MOV RAX, [RBP-32]
+; 5654:       488BF0           MOV RSI, RAX
+; 5657:       4801FE           ADD RSI, RDI
+; 565A:       0F80E8030000     JO L69
+; 5660:       4883EC10         SUB RSP, 16
+; 5664:       488B7DF8         MOV RDI, [RBP-8]
+; 5668:       B904000000       MOV ECX, 4
+; 566D:       48892C24         MOV [RSP], RBP
+; 5671:       488BEC           MOV RBP, RSP
+; 5674:       FF1586DC9CFE     CALL [RIP-23274362]            ; HUNCHEN3::QPACK-DYNAMIC-RESOLVE
+; 567A:       480F42E3         CMOVB RSP, RBX
+; 567E:       4C8B5DC0         MOV R11, [RBP-64]
+; 5682:       4C39E7           CMP RDI, R12                   ; NIL
+; 5685:       745B             JE L30
+; 5687:       448D47F9         LEA R8D, [RDI-7]
+; 568B:       41F6C00F         TEST R8B, 15
+; 568F:       7551             JNE L30
+; 5691:       4D896D28         MOV [R13+40], R13              ; thread.pseudo-atomic-bits
+; 5695:       4D8B4558         MOV R8, [R13+88]               ; thread.cons-tlab
+; 5699:       4D8D4810         LEA R9, [R8+16]
+; 569D:       4D3B4D60         CMP R9, [R13+96]
+; 56A1:       0F87A4030000     JA L70
+; 56A7:       4D894D58         MOV [R13+88], R9               ; thread.cons-tlab
+; 56AB: L27:  498938           MOV [R8], RDI
+; 56AE:       4C8B4DD0         MOV R9, [RBP-48]
+; 56B2:       4D894808         MOV [R8+8], R9
+; 56B6:       4180C807         OR R8B, 7
+; 56BA:       4D316D28         XOR [R13+40], R13              ; thread.pseudo-atomic-bits
+; 56BE:       7402             JE L28
+; 56C0:       0F0B             UD2
+; 56C2: L28:  4C8945D0         MOV [RBP-48], R8
+; 56C6: L29:  4C3B5DD8         CMP R11, [RBP-40]
+; 56CA:       0F8CC0F9FFFF     JL L1
+; 56D0:       488B7DD0         MOV RDI, [RBP-48]
+; 56D4:       B902000000       MOV ECX, 2
+; 56D9:       FF7508           PUSH QWORD PTR [RBP+8]
+; 56DC:       FF25BEAA9BFE     JMP [RIP-23352642]             ; SB-IMPL::LIST-NREVERSE
+; 56E2: L30:  CC6A             INT3 106                       ; OBJECT-NOT-CONS-ERROR
+; 56E4:       1C               BYTE #X1C                      ; RDI(d)
+; 56E5: L31:  CC5D             INT3 93                        ; OBJECT-NOT-FIXNUM-ERROR
+; 56E7:       18               BYTE #X18                      ; RSI(d)
+; 56E8: L32:  CC57             INT3 87                        ; OBJECT-NOT-LIST-ERROR
+; 56EA:       1C               BYTE #X1C                      ; RDI(d)
+; 56EB: L33:  4C894DC8         MOV [RBP-56], R9
+; 56EF:       488B45E8         MOV RAX, [RBP-24]
+; 56F3:       4829F8           SUB RAX, RDI
+; 56F6:       0F805D030000     JO L71
+; 56FC:       488BF0           MOV RSI, RAX
+; 56FF:       4883EE02         SUB RSI, 2
+; 5703:       0F8053030000     JO L72
+; 5709:       4883EC10         SUB RSP, 16
+; 570D:       488B7DF8         MOV RDI, [RBP-8]
+; 5711:       B904000000       MOV ECX, 4
+; 5716:       48892C24         MOV [RSP], RBP
+; 571A:       488BEC           MOV RBP, RSP
+; 571D:       FF15DDDB9CFE     CALL [RIP-23274531]            ; HUNCHEN3::QPACK-DYNAMIC-RESOLVE
+; 5723:       480F42E3         CMOVB RSP, RBX
+; 5727:       4C8B4DC8         MOV R9, [RBP-56]
+; 572B:       4C39E7           CMP RDI, R12                   ; NIL
+; 572E:       7419             JE L34
+; 5730:       448D47F9         LEA R8D, [RDI-7]
+; 5734:       41F6C00F         TEST R8B, 15
+; 5738:       750F             JNE L34
+; 573A:       488B47F9         MOV RAX, [RDI-7]
+; 573E:       488BD0           MOV RDX, RAX
+; 5741:       498BF1           MOV RSI, R9
+; 5744:       E93AFEFFFF       JMP L22
+; 5749: L34:  CC6A             INT3 106                       ; OBJECT-NOT-CONS-ERROR
+; 574B:       1C               BYTE #X1C                      ; RDI(d)
+; 574C: L35:  CC6A             INT3 106                       ; OBJECT-NOT-CONS-ERROR
+; 574E:       1C               BYTE #X1C                      ; RDI(d)
+; 574F: L36:  CC5D             INT3 93                        ; OBJECT-NOT-FIXNUM-ERROR
+; 5751:       18               BYTE #X18                      ; RSI(d)
+; 5752: L37:  CC6A             INT3 106                       ; OBJECT-NOT-CONS-ERROR
+; 5754:       1C               BYTE #X1C                      ; RDI(d)
+; 5755: L38:  CC57             INT3 87                        ; OBJECT-NOT-LIST-ERROR
+; 5757:       00               BYTE #X00                      ; RAX(d)
+; 5758: L39:  CC57             INT3 87                        ; OBJECT-NOT-LIST-ERROR
+; 575A:       1C               BYTE #X1C                      ; RDI(d)
+; 575B:       0F1F440000       NOP
+; 5760: L40:  48D1F8           SAR RAX, 1
+; 5763:       483B53F9         CMP RDX, [RBX-7]
+; 5767:       0F83F2020000     JAE L73
+; 576D:       89445301         MOV [RBX+RDX*2+1], EAX
+; 5771:       488BC1           MOV RAX, RCX
+; 5774:       4883C002         ADD RAX, 2
+; 5778:       488BC8           MOV RCX, RAX
+; 577B:       4C39D0           CMP RAX, R10
+; 577E:       0F8D8AFAFFFF     JGE L7
+; 5784:       4883C202         ADD RDX, 2
+; 5788: L41:  488B45F0         MOV RAX, [RBP-16]
+; 578C:       483B48F9         CMP RCX, [RAX-7]
+; 5790:       0F83CD020000     JAE L74
+; 5796:       488BC1           MOV RAX, RCX
+; 5799:       48D1F8           SAR RAX, 1
+; 579C:       488B75F0         MOV RSI, [RBP-16]
+; 57A0:       0FB6440601       MOVZX EAX, BYTE PTR [RSI+RAX+1]
+; 57A5:       D1E0             SHL EAX, 1
+; 57A7:       3D00010000       CMP EAX, 256
+; 57AC:       7CB2             JL L40
+; 57AE:       4C895DC0         MOV [RBP-64], R11
+; 57B2:       4C8B052FF7FFFF   MOV R8, [RIP-2257]             ; 'HUNCHEN3::+UTF8-EXTERNAL-FORMAT+
+; 57B9:       418B40F5         MOV EAX, [R8-11]
+; 57BD:       4A8B0428         MOV RAX, [RAX+R13]
+; 57C1:       4883F8FF         CMP RAX, -1
+; 57C5:       490F444001       CMOVE RAX, [R8+1]
+; 57CA:       3C09             CMP AL, 9
+; 57CC:       0F8495020000     JE L75
+; 57D2:       488D5C24F0       LEA RBX, [RSP-16]
+; 57D7:       4883EC38         SUB RSP, 56
+; 57DB:       488B7DF0         MOV RDI, [RBP-16]
+; 57DF:       BEFFD30150       MOV ESI, #x5001D3FF            ; ':START
+; 57E4:       498BD7           MOV RDX, R15
+; 57E7:       48C743F05FD70150 MOV QWORD PTR [RBX-16], #x5001D75F  ; ':END
+; 57EF:       4C8953E8         MOV [RBX-24], R10
+; 57F3:       48C743E08FE40150 MOV QWORD PTR [RBX-32], #x5001E48F  ; ':EXTERNAL-FORMAT
+; 57FB:       488943D8         MOV [RBX-40], RAX
+; 57FF:       B90E000000       MOV ECX, 14
+; 5804:       48892B           MOV [RBX], RBP
+; 5807:       488BEB           MOV RBP, RBX
+; 580A:       FF15E8AF9CFE     CALL [RIP-23285784]            ; FLEXI-STREAMS:OCTETS-TO-STRING
+; 5810:       480F42E3         CMOVB RSP, RBX
+; 5814:       4C8B5DC0         MOV R11, [RBP-64]
+; 5818:       488BC7           MOV RAX, RDI
+; 581B:       E9F1F9FFFF       JMP L8
+; 5820: L42:  CC86             INT3 134                       ; OBJECT-NOT-INDEX-ERROR
+; 5822:       01               BYTE #X01                      ; RAX(a)
+; 5823: L43:  4C895DC0         MOV [RBP-64], R11
+; 5827:       488D5C24F0       LEA RBX, [RSP-16]
+; 582C:       4883EC28         SUB RSP, 40
+; 5830:       488B7DF0         MOV RDI, [RBP-16]
+; 5834:       BEFFD30150       MOV ESI, #x5001D3FF            ; ':START
+; 5839:       498BD7           MOV RDX, R15
+; 583C:       48C743F05FD70150 MOV QWORD PTR [RBX-16], #x5001D75F  ; ':END
+; 5844:       4C8953E8         MOV [RBX-24], R10
+; 5848:       B90A000000       MOV ECX, 10
+; 584D:       48892B           MOV [RBX], RBP
+; 5850:       488BEB           MOV RBP, RBX
+; 5853:       FF15B7D19CFE     CALL [RIP-23277129]            ; HUNCHEN3::HUFFMAN-DECODE
+; 5859:       480F42E3         CMOVB RSP, RBX
+; 585D:       4C8B5DC0         MOV R11, [RBP-64]
+; 5861:       4C8D47F1         LEA R8, [RDI-15]
+; 5865:       41F6C00F         TEST R8B, 15
+; 5869:       0F8513010000     JNE L49
+; 586F:       4180389D         CMP BYTE PTR [R8], -99
+; 5873:       0F8509010000     JNE L49
+; 5879:       488BF7           MOV RSI, RDI
+; 587C:       488B47F9         MOV RAX, [RDI-7]
+; 5880:       4C8BC8           MOV R9, RAX
+; 5883:       488D4802         LEA RCX, [RAX+2]
+; 5887:       48D1F9           SAR RCX, 1
+; 588A:       4883E1FE         AND RCX, -2
+; 588E:       488D1C8D1F000000 LEA RBX, [RCX*4+31]
+; 5896:       4883E3F0         AND RBX, -16
+; 589A:       4D896D28         MOV [R13+40], R13              ; thread.pseudo-atomic-bits
+; 589E:       4D8B4570         MOV R8, [R13+112]              ; thread.mixed-tlab
+; 58A2:       490FC1D8         XADD R8, RBX
+; 58A6:       4D3B4578         CMP R8, [R13+120]
+; 58AA:       0F87BA010000     JA L76
+; 58B0:       4D894570         MOV [R13+112], R8              ; thread.mixed-tlab
+; 58B4: L44:  C603E5           MOV BYTE PTR [RBX], -27
+; 58B7:       48894308         MOV [RBX+8], RAX
+; 58BB:       80CB0F           OR BL, 15
+; 58BE:       4D316D28         XOR [R13+40], R13              ; thread.pseudo-atomic-bits
+; 58C2:       7402             JE L45
+; 58C4:       0F0B             UD2
+; 58C6: L45:  31D2             XOR EDX, EDX
+; 58C8:       31C9             XOR ECX, ECX
+; 58CA:       48D1F8           SAR RAX, 1
+; 58CD:       4885C0           TEST RAX, RAX
+; 58D0:       752C             JNE L48
+; 58D2: L46:  488BC3           MOV RAX, RBX
+; 58D5:       E937F9FFFF       JMP L8
+; 58DA:       660F1F440000     NOP
+; 58E0: L47:  48D1F8           SAR RAX, 1
+; 58E3:       483B4BF9         CMP RCX, [RBX-7]
+; 58E7:       0F838D010000     JAE L77
+; 58ED:       89444B01         MOV [RBX+RCX*2+1], EAX
+; 58F1:       4883C202         ADD RDX, 2
+; 58F5:       4C39CA           CMP RDX, R9
+; 58F8:       7DD8             JGE L46
+; 58FA:       4883C102         ADD RCX, 2
+; 58FE: L48:  488BC2           MOV RAX, RDX
+; 5901:       48D1F8           SAR RAX, 1
+; 5904:       0FB6440601       MOVZX EAX, BYTE PTR [RSI+RAX+1]
+; 5909:       D1E0             SHL EAX, 1
+; 590B:       3D00010000       CMP EAX, 256
+; 5910:       7CCE             JL L47
+; 5912:       4C895DC0         MOV [RBP-64], R11
+; 5916:       4C8B05CBF5FFFF   MOV R8, [RIP-2613]             ; 'HUNCHEN3::+UTF8-EXTERNAL-FORMAT+
+; 591D:       418B40F5         MOV EAX, [R8-11]
+; 5921:       4A8B0428         MOV RAX, [RAX+R13]
+; 5925:       4883F8FF         CMP RAX, -1
+; 5929:       490F444001       CMOVE RAX, [R8+1]
+; 592E:       3C09             CMP AL, 9
+; 5930:       0F8448010000     JE L78
+; 5936:       488D5C24F0       LEA RBX, [RSP-16]
+; 593B:       4883EC38         SUB RSP, 56
+; 593F:       488BFE           MOV RDI, RSI
+; 5942:       BEFFD30150       MOV ESI, #x5001D3FF            ; ':START
+; 5947:       31D2             XOR EDX, EDX
+; 5949:       48C743F05FD70150 MOV QWORD PTR [RBX-16], #x5001D75F  ; ':END
+; 5951:       4C894BE8         MOV [RBX-24], R9
+; 5955:       48C743E08FE40150 MOV QWORD PTR [RBX-32], #x5001E48F  ; ':EXTERNAL-FORMAT
+; 595D:       488943D8         MOV [RBX-40], RAX
+; 5961:       B90E000000       MOV ECX, 14
+; 5966:       48892B           MOV [RBX], RBP
+; 5969:       488BEB           MOV RBP, RBX
+; 596C:       FF1586AE9CFE     CALL [RIP-23286138]            ; FLEXI-STREAMS:OCTETS-TO-STRING
+; 5972:       480F42E3         CMOVB RSP, RBX
+; 5976:       4C8B5DC0         MOV R11, [RBP-64]
+; 597A:       488BC7           MOV RAX, RDI
+; 597D:       E98FF8FFFF       JMP L8
+; 5982: L49:  CC43             INT3 67                        ; OBJECT-NOT-SIMPLE-ARRAY-UNSIGNED-BYTE-8-ERROR
+; 5984:       1C               BYTE #X1C                      ; RDI(d)
+; 5985: L50:  CC5D             INT3 93                        ; OBJECT-NOT-FIXNUM-ERROR
+; 5987:       18               BYTE #X18                      ; RSI(d)
+; 5988: L51:  CCB6             INT3 182                       ; OBJECT-NOT-UNSIGNED-FIXNUM-ERROR
+; 598A:       2D               BYTE #X2D                      ; R11(a)
+; 598B: L52:  4883EC10         SUB RSP, 16
+; 598F:       488B3D6AF5FFFF   MOV RDI, [RIP-2710]            ; 'HUNCHEN3::FRAME-ERROR
+; 5996:       BE2F010250       MOV ESI, #x5002012F            ; ':MESSAGE
+; 599B:       488B156EF5FFFF   MOV RDX, [RIP-2706]            ; "qpack blocked: insert count not met"
+; 59A2:       B906000000       MOV ECX, 6
+; 59A7:       48892C24         MOV [RSP], RBP
+; 59AB:       488BEC           MOV RBP, RSP
+; 59AE:       FF15FCA79BFE     CALL [RIP-23353348]            ; ERROR
+; 59B4: L53:  CC5D             INT3 93                        ; OBJECT-NOT-FIXNUM-ERROR
+; 59B6:       00               BYTE #X00                      ; RAX(d)
+; 59B7: L54:  488B45F8         MOV RAX, [RBP-8]
+; 59BB:       CC1D             INT3 29                        ; OBJECT-NOT-TYPE-ERROR
+; 59BD:       00               BYTE #X00                      ; RAX(d)
+; 59BE:       2F               BYTE #X2F                      ; #<SB-KERNEL:LAYOUT (ID=423) for HUNCHEN3:QPACK-CONTEXT {50166283}>
+; 59BF: L55:  488BC7           MOV RAX, RDI
+; 59C2:       4829C8           SUB RAX, RCX
+; 59C5:       0F80B6000000     JO L79
+; 59CB:       4883E802         SUB RAX, 2
+; 59CF:       0F80AF000000     JO L80
+; 59D5:       E959F6FFFF       JMP L0
+; 59DA:       CC0F             INT3 15                        ; Invalid argument count trap
+; 59DC: L56:  CC24             INT3 36                        ; INVALID-VECTOR-INDEX-ERROR
+; 59DE:       00               BYTE #X00                      ; RAX(d)
+; 59DF:       25               BYTE #X25                      ; R9(a)
+; 59E0: L57:  CC2E             INT3 46                        ; ADD-SUB-OVERFLOW-ERROR
+; 59E2:       01               BYTE #X01                      ; RAX(a)
+; 59E3: L58:  CC2E             INT3 46                        ; ADD-SUB-OVERFLOW-ERROR
+; 59E5:       39               BYTE #X39                      ; R14(a)
+; 59E6: L59:  CC2F             INT3 47                        ; SUB-OVERFLOW-ERROR
+; 59E8:       01               BYTE #X01                      ; RAX(a)
+; 59E9: L60:  4929D8           SUB R8, RBX
+; 59EC:       4150             PUSH R8
+; 59EE:       E89DABEBFE       CALL #xB800000590              ; SB-VM::ALLOC-TRAMP
+; 59F3:       5B               POP RBX
+; 59F4:       E9F5F7FFFF       JMP L5
+; 59F9: L61:  6A20             PUSH 32
+; 59FB:       E860ACEBFE       CALL #xB800000660              ; SB-VM::LIST-ALLOC-TRAMP
+; 5A00:       4158             POP R8
+; 5A02:       E924F8FFFF       JMP L9
+; 5A07: L62:  6A20             PUSH 32
+; 5A09:       E852ACEBFE       CALL #xB800000660              ; SB-VM::LIST-ALLOC-TRAMP
+; 5A0E:       4158             POP R8
+; 5A10:       E9F7F8FFFF       JMP L12
+; 5A15: L63:  CC2F             INT3 47                        ; SUB-OVERFLOW-ERROR
+; 5A17:       01               BYTE #X01                      ; RAX(a)
+; 5A18: L64:  CC2F             INT3 47                        ; SUB-OVERFLOW-ERROR
+; 5A1A:       19               BYTE #X19                      ; RSI(a)
+; 5A1B: L65:  6A10             PUSH 16
+; 5A1D:       E83EACEBFE       CALL #xB800000660              ; SB-VM::LIST-ALLOC-TRAMP
+; 5A22:       4158             POP R8
+; 5A24:       E980F9FFFF       JMP L15
+; 5A29: L66:  CC2E             INT3 46                        ; ADD-SUB-OVERFLOW-ERROR
+; 5A2B:       19               BYTE #X19                      ; RSI(a)
+; 5A2C: L67:  6A20             PUSH 32
+; 5A2E:       E82DACEBFE       CALL #xB800000660              ; SB-VM::LIST-ALLOC-TRAMP
+; 5A33:       4158             POP R8
+; 5A35:       E988FAFFFF       JMP L19
+; 5A3A: L68:  6A20             PUSH 32
+; 5A3C:       E81FACEBFE       CALL #xB800000660              ; SB-VM::LIST-ALLOC-TRAMP
+; 5A41:       4158             POP R8
+; 5A43:       E98FFBFFFF       JMP L24
+; 5A48: L69:  CC2E             INT3 46                        ; ADD-SUB-OVERFLOW-ERROR
+; 5A4A:       19               BYTE #X19                      ; RSI(a)
+; 5A4B: L70:  6A10             PUSH 16
+; 5A4D:       E80EACEBFE       CALL #xB800000660              ; SB-VM::LIST-ALLOC-TRAMP
+; 5A52:       4158             POP R8
+; 5A54:       E952FCFFFF       JMP L27
+; 5A59: L71:  CC2F             INT3 47                        ; SUB-OVERFLOW-ERROR
+; 5A5B:       01               BYTE #X01                      ; RAX(a)
+; 5A5C: L72:  CC2F             INT3 47                        ; SUB-OVERFLOW-ERROR
+; 5A5E:       19               BYTE #X19                      ; RSI(a)
+; 5A5F: L73:  CC24             INT3 36                        ; INVALID-VECTOR-INDEX-ERROR
+; 5A61:       0C               BYTE #X0C                      ; RBX(d)
+; 5A62:       09               BYTE #X09                      ; RDX(a)
+; 5A63: L74:  CC24             INT3 36                        ; INVALID-VECTOR-INDEX-ERROR
+; 5A65:       00               BYTE #X00                      ; RAX(d)
+; 5A66:       05               BYTE #X05                      ; RCX(a)
+; 5A67: L75:  CC19             INT3 25                        ; UNBOUND-SYMBOL-ERROR
+; 5A69:       20               BYTE #X20                      ; R8(d)
+; 5A6A: L76:  4929D8           SUB R8, RBX
+; 5A6D:       4150             PUSH R8
+; 5A6F:       E81CABEBFE       CALL #xB800000590              ; SB-VM::ALLOC-TRAMP
+; 5A74:       5B               POP RBX
+; 5A75:       E93AFEFFFF       JMP L44
+; 5A7A: L77:  CC24             INT3 36                        ; INVALID-VECTOR-INDEX-ERROR
+; 5A7C:       0C               BYTE #X0C                      ; RBX(d)
+; 5A7D:       05               BYTE #X05                      ; RCX(a)
+; 5A7E: L78:  CC19             INT3 25                        ; UNBOUND-SYMBOL-ERROR
+; 5A80:       20               BYTE #X20                      ; R8(d)
+; 5A81: L79:  CC2F             INT3 47                        ; SUB-OVERFLOW-ERROR
+; 5A83:       01               BYTE #X01                      ; RAX(a)
+; 5A84: L80:  CC2F             INT3 47                        ; SUB-OVERFLOW-ERROR
+; 5A86:       01               BYTE #X01                      ; RAX(a)
+
+
+===== HPACK-DECODE-BLOCK =====
+; disassembly for HUNCHEN3:HPACK-DECODE-BLOCK
+; Size: 1308 bytes. Origin: #xB8010FD7FD                      ; HUNCHEN3:HPACK-DECODE-BLOCK
+; 7FD:       488B45F0         MOV RAX, [RBP-16]
+; 801:       488B40F9         MOV RAX, [RAX-7]
+; 805:       488945D8         MOV [RBP-40], RAX
+; 809:       4531D2           XOR R10D, R10D
+; 80C:       4C8965E8         MOV [RBP-24], R12               ; NIL
+; 810:       4C8965E0         MOV [RBP-32], R12               ; NIL
+; 814:       E9C1030000       JMP L16
+; 819:       0F1F8000000000   NOP
+; 820: L0:   4D85D2           TEST R10, R10
+; 823:       0F88C1040000     JS L28
+; 829:       498BC2           MOV RAX, R10
+; 82C:       48D1F8           SAR RAX, 1
+; 82F:       488B4DF0         MOV RCX, [RBP-16]
+; 833:       0FB6440101       MOVZX EAX, BYTE PTR [RCX+RAX+1]
+; 838:       A880             TEST AL, -128
+; 83A:       0F850B010000     JNE L6
+; 840:       A840             TEST AL, 64
+; 842:       0F85BE010000     JNE L9
+; 848:       A820             TEST AL, 32
+; 84A:       0F85E8020000     JNE L15
+; 850:       498BC2           MOV RAX, R10
+; 853:       488D5C24F0       LEA RBX, [RSP-16]
+; 858:       4883EC20         SUB RSP, 32
+; 85C:       488B7DF0         MOV RDI, [RBP-16]
+; 860:       BE08000000       MOV ESI, 8
+; 865:       BAFFD30150       MOV EDX, #x5001D3FF             ; ':START
+; 86A:       488943F0         MOV [RBX-16], RAX
+; 86E:       B908000000       MOV ECX, 8
+; 873:       48892B           MOV [RBX], RBP
+; 876:       488BEB           MOV RBP, RBX
+; 879:       FF159951A1FE     CALL [RIP-22982247]             ; HUNCHEN3::HPACK-DECODE-INTEGER
+; 87F:       488BE3           MOV RSP, RBX
+; 882:       4C8BCE           MOV R9, RSI
+; 885:       488BF7           MOV RSI, RDI
+; 888:       498BC1           MOV RAX, R9
+; 88B:       48D1FF           SAR RDI, 1
+; 88E:       4885FF           TEST RDI, RDI
+; 891:       0F850C040000     JNE L26
+; 897:       4883EC10         SUB RSP, 16
+; 89B:       488B7DF0         MOV RDI, [RBP-16]
+; 89F:       488BF0           MOV RSI, RAX
+; 8A2:       B904000000       MOV ECX, 4
+; 8A7:       48892C24         MOV [RSP], RBP
+; 8AB:       488BEC           MOV RBP, RSP
+; 8AE:       FF158451A1FE     CALL [RIP-22982268]             ; HUNCHEN3::HPACK-DECODE-STRING
+; 8B4:       7206             JB L1
+; 8B6:       498BF4           MOV RSI, R12                    ; NIL
+; 8B9:       488BDC           MOV RBX, RSP
+; 8BC: L1:   488BE3           MOV RSP, RBX
+; 8BF:       488BD7           MOV RDX, RDI
+; 8C2: L2:   488955C8         MOV [RBP-56], RDX
+; 8C6:       4883EC10         SUB RSP, 16
+; 8CA:       488B7DF0         MOV RDI, [RBP-16]
+; 8CE:       B904000000       MOV ECX, 4
+; 8D3:       48892C24         MOV [RSP], RBP
+; 8D7:       488BEC           MOV RBP, RSP
+; 8DA:       FF155851A1FE     CALL [RIP-22982312]             ; HUNCHEN3::HPACK-DECODE-STRING
+; 8E0:       7206             JB L3
+; 8E2:       498BF4           MOV RSI, R12                    ; NIL
+; 8E5:       488BDC           MOV RBX, RSP
+; 8E8: L3:   488BE3           MOV RSP, RBX
+; 8EB:       488B55C8         MOV RDX, [RBP-56]
+; 8EF:       40F6C601         TEST SIL, 1
+; 8F3:       0F85A7030000     JNE L25
+; 8F9:       4C8BD6           MOV R10, RSI
+; 8FC:       4D8D442488       LEA R8, [R12-120]               ; T
+; 901:       4C8945E0         MOV [RBP-32], R8
+; 905:       4D896D28         MOV [R13+40], R13               ; thread.pseudo-atomic-bits
+; 909:       4D8B4558         MOV R8, [R13+88]                ; thread.cons-tlab
+; 90D:       4D8D4820         LEA R9, [R8+32]
+; 911:       4D3B4D60         CMP R9, [R13+96]
+; 915:       0F87D4030000     JA L29
+; 91B:       4D894D58         MOV [R13+88], R9                ; thread.cons-tlab
+; 91F: L4:   4D8D4817         LEA R9, [R8+23]
+; 923:       4D8908           MOV [R8], R9
+; 926:       4C8B4DE8         MOV R9, [RBP-24]
+; 92A:       4D894808         MOV [R8+8], R9
+; 92E:       49895010         MOV [R8+16], RDX
+; 932:       49897818         MOV [R8+24], RDI
+; 936:       4180C807         OR R8B, 7
+; 93A:       4D316D28         XOR [R13+40], R13               ; thread.pseudo-atomic-bits
+; 93E:       7402             JE L5
+; 940:       0F0B             UD2
+; 942: L5:   4C8945E8         MOV [RBP-24], R8
+; 946:       E98F020000       JMP L16
+; 94B: L6:   498BC2           MOV RAX, R10
+; 94E:       488D5C24F0       LEA RBX, [RSP-16]
+; 953:       4883EC20         SUB RSP, 32
+; 957:       488B7DF0         MOV RDI, [RBP-16]
+; 95B:       BE0E000000       MOV ESI, 14
+; 960:       BAFFD30150       MOV EDX, #x5001D3FF             ; ':START
+; 965:       488943F0         MOV [RBX-16], RAX
+; 969:       B908000000       MOV ECX, 8
+; 96E:       48892B           MOV [RBX], RBP
+; 971:       488BEB           MOV RBP, RBX
+; 974:       FF159E50A1FE     CALL [RIP-22982498]             ; HUNCHEN3::HPACK-DECODE-INTEGER
+; 97A:       488BE3           MOV RSP, RBX
+; 97D:       488BC7           MOV RAX, RDI
+; 980:       4C8BD6           MOV R10, RSI
+; 983:       4C8955D0         MOV [RBP-48], R10
+; 987:       4D8D442488       LEA R8, [R12-120]               ; T
+; 98C:       4C8945E0         MOV [RBP-32], R8
+; 990:       4883EC10         SUB RSP, 16
+; 994:       488B7DF8         MOV RDI, [RBP-8]
+; 998:       488BF0           MOV RSI, RAX
+; 99B:       B904000000       MOV ECX, 4
+; 9A0:       48892C24         MOV [RSP], RBP
+; 9A4:       488BEC           MOV RBP, RSP
+; 9A7:       FF157350A1FE     CALL [RIP-22982541]             ; HUNCHEN3::HPACK-RESOLVE
+; 9AD:       480F42E3         CMOVB RSP, RBX
+; 9B1:       4C8B55D0         MOV R10, [RBP-48]
+; 9B5:       4C39E7           CMP RDI, R12                    ; NIL
+; 9B8:       0F84DF020000     JE L24
+; 9BE:       448D47F9         LEA R8D, [RDI-7]
+; 9C2:       41F6C00F         TEST R8B, 15
+; 9C6:       0F85D1020000     JNE L24
+; 9CC:       4D896D28         MOV [R13+40], R13               ; thread.pseudo-atomic-bits
+; 9D0:       4D8B4558         MOV R8, [R13+88]                ; thread.cons-tlab
+; 9D4:       4D8D4810         LEA R9, [R8+16]
+; 9D8:       4D3B4D60         CMP R9, [R13+96]
+; 9DC:       0F871B030000     JA L30
+; 9E2:       4D894D58         MOV [R13+88], R9                ; thread.cons-tlab
+; 9E6: L7:   498938           MOV [R8], RDI
+; 9E9:       4C8B4DE8         MOV R9, [RBP-24]
+; 9ED:       4D894808         MOV [R8+8], R9
+; 9F1:       4180C807         OR R8B, 7
+; 9F5:       4D316D28         XOR [R13+40], R13               ; thread.pseudo-atomic-bits
+; 9F9:       7402             JE L8
+; 9FB:       0F0B             UD2
+; 9FD: L8:   4C8945E8         MOV [RBP-24], R8
+; A01:       E9D4010000       JMP L16
+; A06: L9:   498BC2           MOV RAX, R10
+; A09:       488D5C24F0       LEA RBX, [RSP-16]
+; A0E:       4883EC20         SUB RSP, 32
+; A12:       488B7DF0         MOV RDI, [RBP-16]
+; A16:       BE0C000000       MOV ESI, 12
+; A1B:       BAFFD30150       MOV EDX, #x5001D3FF             ; ':START
+; A20:       488943F0         MOV [RBX-16], RAX
+; A24:       B908000000       MOV ECX, 8
+; A29:       48892B           MOV [RBX], RBP
+; A2C:       488BEB           MOV RBP, RBX
+; A2F:       FF15E34FA1FE     CALL [RIP-22982685]             ; HUNCHEN3::HPACK-DECODE-INTEGER
+; A35:       488BE3           MOV RSP, RBX
+; A38:       488BD6           MOV RDX, RSI
+; A3B:       488BF7           MOV RSI, RDI
+; A3E:       488BC2           MOV RAX, RDX
+; A41:       48D1FF           SAR RDI, 1
+; A44:       4885FF           TEST RDI, RDI
+; A47:       0F8509020000     JNE L22
+; A4D:       4883EC10         SUB RSP, 16
+; A51:       488B7DF0         MOV RDI, [RBP-16]
+; A55:       488BF0           MOV RSI, RAX
+; A58:       B904000000       MOV ECX, 4
+; A5D:       48892C24         MOV [RSP], RBP
+; A61:       488BEC           MOV RBP, RSP
+; A64:       FF15CE4FA1FE     CALL [RIP-22982706]             ; HUNCHEN3::HPACK-DECODE-STRING
+; A6A:       7206             JB L10
+; A6C:       498BF4           MOV RSI, R12                    ; NIL
+; A6F:       488BDC           MOV RBX, RSP
+; A72: L10:  488BE3           MOV RSP, RBX
+; A75:       4C8BDF           MOV R11, RDI
+; A78: L11:  4C895DC0         MOV [RBP-64], R11
+; A7C:       4D8BF3           MOV R14, R11
+; A7F:       4C8975C8         MOV [RBP-56], R14
+; A83:       4883EC10         SUB RSP, 16
+; A87:       488B7DF0         MOV RDI, [RBP-16]
+; A8B:       B904000000       MOV ECX, 4
+; A90:       48892C24         MOV [RSP], RBP
+; A94:       488BEC           MOV RBP, RSP
+; A97:       FF159B4FA1FE     CALL [RIP-22982757]             ; HUNCHEN3::HPACK-DECODE-STRING
+; A9D:       7206             JB L12
+; A9F:       498BF4           MOV RSI, R12                    ; NIL
+; AA2:       488BDC           MOV RBX, RSP
+; AA5: L12:  488BE3           MOV RSP, RBX
+; AA8:       4C8B5DC0         MOV R11, [RBP-64]
+; AAC:       4C8B75C8         MOV R14, [RBP-56]
+; AB0:       40F6C601         TEST SIL, 1
+; AB4:       0F8599010000     JNE L21
+; ABA:       488BD7           MOV RDX, RDI
+; ABD:       4C8BD6           MOV R10, RSI
+; AC0:       4C8955D0         MOV [RBP-48], R10
+; AC4:       4D8D442488       LEA R8, [R12-120]               ; T
+; AC9:       4C8945E0         MOV [RBP-32], R8
+; ACD:       4D896D28         MOV [R13+40], R13               ; thread.pseudo-atomic-bits
+; AD1:       4D8B4558         MOV R8, [R13+88]                ; thread.cons-tlab
+; AD5:       4D8D4820         LEA R9, [R8+32]
+; AD9:       4D3B4D60         CMP R9, [R13+96]
+; ADD:       0F8728020000     JA L31
+; AE3:       4D894D58         MOV [R13+88], R9                ; thread.cons-tlab
+; AE7: L13:  4D8D4817         LEA R9, [R8+23]
+; AEB:       4D8908           MOV [R8], R9
+; AEE:       4C8B4DE8         MOV R9, [RBP-24]
+; AF2:       4D894808         MOV [R8+8], R9
+; AF6:       4D895810         MOV [R8+16], R11
+; AFA:       49897818         MOV [R8+24], RDI
+; AFE:       4180C807         OR R8B, 7
+; B02:       4D316D28         XOR [R13+40], R13               ; thread.pseudo-atomic-bits
+; B06:       7402             JE L14
+; B08:       0F0B             UD2
+; B0A: L14:  4C8945E8         MOV [RBP-24], R8
+; B0E:       4883EC10         SUB RSP, 16
+; B12:       488B7DF8         MOV RDI, [RBP-8]
+; B16:       498BF6           MOV RSI, R14
+; B19:       B906000000       MOV ECX, 6
+; B1E:       48892C24         MOV [RSP], RBP
+; B22:       488BEC           MOV RBP, RSP
+; B25:       FF15054FA1FE     CALL [RIP-22982907]             ; HUNCHEN3::HPACK-INSERT
+; B2B:       480F42E3         CMOVB RSP, RBX
+; B2F:       4C8B55D0         MOV R10, [RBP-48]
+; B33:       E9A2000000       JMP L16
+; B38: L15:  443865E0         CMP [RBP-32], R12B              ; NIL
+; B3C:       0F85E8000000     JNE L20
+; B42:       498BC2           MOV RAX, R10
+; B45:       488D5C24F0       LEA RBX, [RSP-16]
+; B4A:       4883EC20         SUB RSP, 32
+; B4E:       488B7DF0         MOV RDI, [RBP-16]
+; B52:       BE0A000000       MOV ESI, 10
+; B57:       BAFFD30150       MOV EDX, #x5001D3FF             ; ':START
+; B5C:       488943F0         MOV [RBX-16], RAX
+; B60:       B908000000       MOV ECX, 8
+; B65:       48892B           MOV [RBX], RBP
+; B68:       488BEB           MOV RBP, RBX
+; B6B:       FF15A74EA1FE     CALL [RIP-22983001]             ; HUNCHEN3::HPACK-DECODE-INTEGER
+; B71:       488BE3           MOV RSP, RBX
+; B74:       4C8BD6           MOV R10, RSI
+; B77:       488B45F8         MOV RAX, [RBP-8]
+; B7B:       448D40FD         LEA R8D, [RAX-3]
+; B7F:       41F6C00F         TEST R8B, 15
+; B83:       0F8599000000     JNE L19
+; B89:       448B4001         MOV R8D, [RAX+1]
+; B8D:       4181785598010000 CMP DWORD PTR [R8+85], 408
+; B95:       0F8587000000     JNE L19
+; B9B:       488B45F8         MOV RAX, [RBP-8]
+; B9F:       488B401D         MOV RAX, [RAX+29]
+; BA3:       A801             TEST AL, 1
+; BA5:       7578             JNE L18
+; BA7:       4839C7           CMP RDI, RAX
+; BAA:       7F4A             JG L17
+; BAC:       4C8955D0         MOV [RBP-48], R10
+; BB0:       488B45F8         MOV RAX, [RBP-8]
+; BB4:       48897815         MOV [RAX+21], RDI
+; BB8:       4883EC10         SUB RSP, 16
+; BBC:       488B7DF8         MOV RDI, [RBP-8]
+; BC0:       B902000000       MOV ECX, 2
+; BC5:       48892C24         MOV [RSP], RBP
+; BC9:       488BEC           MOV RBP, RSP
+; BCC:       FF15564EA1FE     CALL [RIP-22983082]             ; HUNCHEN3::HPACK-EVICT
+; BD2:       480F42E3         CMOVB RSP, RBX
+; BD6:       4C8B55D0         MOV R10, [RBP-48]
+; BDA: L16:  4C3B55D8         CMP R10, [RBP-40]
+; BDE:       0F8C3CFCFFFF     JL L0
+; BE4:       488B7DE8         MOV RDI, [RBP-24]
+; BE8:       B902000000       MOV ECX, 2
+; BED:       FF7508           PUSH QWORD PTR [RBP+8]
+; BF0:       FF25AA25A0FE     JMP [RIP-23059030]              ; SB-IMPL::LIST-NREVERSE
+; BF6: L17:  4883EC10         SUB RSP, 16
+; BFA:       488B3D87FBFFFF   MOV RDI, [RIP-1145]             ; 'HUNCHEN3::FRAME-ERROR
+; C01:       BE2F010250       MOV ESI, #x5002012F             ; ':MESSAGE
+; C06:       488B158BFBFFFF   MOV RDX, [RIP-1141]             ; "size update exceeds maximum"
+; C0D:       B906000000       MOV ECX, 6
+; C12:       48892C24         MOV [RSP], RBP
+; C16:       488BEC           MOV RBP, RSP
+; C19:       FF159125A0FE     CALL [RIP-23059055]             ; ERROR
+; C1F: L18:  CC5D             INT3 93                         ; OBJECT-NOT-FIXNUM-ERROR
+; C21:       00               BYTE #X00                       ; RAX(d)
+; C22: L19:  488B45F8         MOV RAX, [RBP-8]
+; C26:       CC1D             INT3 29                         ; OBJECT-NOT-TYPE-ERROR
+; C28:       00               BYTE #X00                       ; RAX(d)
+; C29:       23               BYTE #X23                       ; #<SB-KERNEL:LAYOUT (ID=408) for HUNCHEN3:HPACK-CONTEXT {50169883}>
+; C2A: L20:  4883EC10         SUB RSP, 16
+; C2E:       488B3D53FBFFFF   MOV RDI, [RIP-1197]             ; 'HUNCHEN3::FRAME-ERROR
+; C35:       BE2F010250       MOV ESI, #x5002012F             ; ':MESSAGE
+; C3A:       488B1567FBFFFF   MOV RDX, [RIP-1177]             ; "size update after header field"
+; C41:       B906000000       MOV ECX, 6
+; C46:       48892C24         MOV [RSP], RBP
+; C4A:       488BEC           MOV RBP, RSP
+; C4D:       FF155D25A0FE     CALL [RIP-23059107]             ; ERROR
+; C53: L21:  CC5D             INT3 93                         ; OBJECT-NOT-FIXNUM-ERROR
+; C55:       18               BYTE #X18                       ; RSI(d)
+; C56: L22:  488955E0         MOV [RBP-32], RDX
+; C5A:       4883EC10         SUB RSP, 16
+; C5E:       488B7DF8         MOV RDI, [RBP-8]
+; C62:       B904000000       MOV ECX, 4
+; C67:       48892C24         MOV [RSP], RBP
+; C6B:       488BEC           MOV RBP, RSP
+; C6E:       FF15AC4DA1FE     CALL [RIP-22983252]             ; HUNCHEN3::HPACK-RESOLVE
+; C74:       480F42E3         CMOVB RSP, RBX
+; C78:       488B55E0         MOV RDX, [RBP-32]
+; C7C:       4C39E7           CMP RDI, R12                    ; NIL
+; C7F:       7419             JE L23
+; C81:       448D47F9         LEA R8D, [RDI-7]
+; C85:       41F6C00F         TEST R8B, 15
+; C89:       750F             JNE L23
+; C8B:       488B47F9         MOV RAX, [RDI-7]
+; C8F:       4C8BD8           MOV R11, RAX
+; C92:       488BF2           MOV RSI, RDX
+; C95:       E9DEFDFFFF       JMP L11
+; C9A: L23:  CC6A             INT3 106                        ; OBJECT-NOT-CONS-ERROR
+; C9C:       1C               BYTE #X1C                       ; RDI(d)
+; C9D: L24:  CC6A             INT3 106                        ; OBJECT-NOT-CONS-ERROR
+; C9F:       1C               BYTE #X1C                       ; RDI(d)
+; CA0: L25:  CC5D             INT3 93                         ; OBJECT-NOT-FIXNUM-ERROR
+; CA2:       18               BYTE #X18                       ; RSI(d)
+; CA3: L26:  4C894DE0         MOV [RBP-32], R9
+; CA7:       4883EC10         SUB RSP, 16
+; CAB:       488B7DF8         MOV RDI, [RBP-8]
+; CAF:       B904000000       MOV ECX, 4
+; CB4:       48892C24         MOV [RSP], RBP
+; CB8:       488BEC           MOV RBP, RSP
+; CBB:       FF155F4DA1FE     CALL [RIP-22983329]             ; HUNCHEN3::HPACK-RESOLVE
+; CC1:       480F42E3         CMOVB RSP, RBX
+; CC5:       4C8B4DE0         MOV R9, [RBP-32]
+; CC9:       4C39E7           CMP RDI, R12                    ; NIL
+; CCC:       7419             JE L27
+; CCE:       448D47F9         LEA R8D, [RDI-7]
+; CD2:       41F6C00F         TEST R8B, 15
+; CD6:       750F             JNE L27
+; CD8:       488B47F9         MOV RAX, [RDI-7]
+; CDC:       488BD0           MOV RDX, RAX
+; CDF:       498BF1           MOV RSI, R9
+; CE2:       E9DBFBFFFF       JMP L2
+; CE7: L27:  CC6A             INT3 106                        ; OBJECT-NOT-CONS-ERROR
+; CE9:       1C               BYTE #X1C                       ; RDI(d)
+; CEA: L28:  CCB6             INT3 182                        ; OBJECT-NOT-UNSIGNED-FIXNUM-ERROR
+; CEC:       29               BYTE #X29                       ; R10(a)
+; CED:       CC0F             INT3 15                         ; Invalid argument count trap
+; CEF: L29:  6A20             PUSH 32
+; CF1:       E86A29F0FE       CALL #xB800000660               ; SB-VM::LIST-ALLOC-TRAMP
+; CF6:       4158             POP R8
+; CF8:       E922FCFFFF       JMP L4
+; CFD: L30:  6A10             PUSH 16
+; CFF:       E85C29F0FE       CALL #xB800000660               ; SB-VM::LIST-ALLOC-TRAMP
+; D04:       4158             POP R8
+; D06:       E9DBFCFFFF       JMP L7
+; D0B: L31:  6A20             PUSH 32
+; D0D:       E84E29F0FE       CALL #xB800000660               ; SB-VM::LIST-ALLOC-TRAMP
+; D12:       4158             POP R8
+; D14:       E9CEFDFFFF       JMP L13
+
+
+===== QF-DECODE-ACK =====
+; disassembly for HUNCHEN3::QF-DECODE-ACK
+; Size: 911 bytes. Origin: #xB801124045                       ; HUNCHEN3::QF-DECODE-ACK
+; 045:       4883EC10         SUB RSP, 16
+; 049:       488B7DF8         MOV RDI, [RBP-8]
+; 04D:       BEFFD30150       MOV ESI, #x5001D3FF             ; ':START
+; 052:       B906000000       MOV ECX, 6
+; 057:       48892C24         MOV [RSP], RBP
+; 05B:       488BEC           MOV RBP, RSP
+; 05E:       FF1514EE9EFE     CALL [RIP-23138796]             ; HUNCHEN3::QUIC-VARINT-DECODE
+; 064:       7206             JB L0
+; 066:       498BF4           MOV RSI, R12                    ; NIL
+; 069:       488BDC           MOV RBX, RSP
+; 06C: L0:   488BE3           MOV RSP, RBX
+; 06F:       488BD6           MOV RDX, RSI
+; 072:       40F6C701         TEST DIL, 1
+; 076:       0F8520030000     JNE L28
+; 07C:       F6C201           TEST DL, 1
+; 07F:       0F8514030000     JNE L27
+; 085:       48897DE8         MOV [RBP-24], RDI
+; 089:       4883EC10         SUB RSP, 16
+; 08D:       488B7DF8         MOV RDI, [RBP-8]
+; 091:       BEFFD30150       MOV ESI, #x5001D3FF             ; ':START
+; 096:       B906000000       MOV ECX, 6
+; 09B:       48892C24         MOV [RSP], RBP
+; 09F:       488BEC           MOV RBP, RSP
+; 0A2:       FF15D0ED9EFE     CALL [RIP-23138864]             ; HUNCHEN3::QUIC-VARINT-DECODE
+; 0A8:       7206             JB L1
+; 0AA:       498BF4           MOV RSI, R12                    ; NIL
+; 0AD:       488BDC           MOV RBX, RSP
+; 0B0: L1:   488BE3           MOV RSP, RBX
+; 0B3:       488BD6           MOV RDX, RSI
+; 0B6:       40F6C701         TEST DIL, 1
+; 0BA:       0F85D6020000     JNE L26
+; 0C0:       F6C201           TEST DL, 1
+; 0C3:       0F85CA020000     JNE L25
+; 0C9:       48897DF0         MOV [RBP-16], RDI
+; 0CD:       4883EC10         SUB RSP, 16
+; 0D1:       488B7DF8         MOV RDI, [RBP-8]
+; 0D5:       BEFFD30150       MOV ESI, #x5001D3FF             ; ':START
+; 0DA:       B906000000       MOV ECX, 6
+; 0DF:       48892C24         MOV [RSP], RBP
+; 0E3:       488BEC           MOV RBP, RSP
+; 0E6:       FF158CED9EFE     CALL [RIP-23138932]             ; HUNCHEN3::QUIC-VARINT-DECODE
+; 0EC:       7206             JB L2
+; 0EE:       498BF4           MOV RSI, R12                    ; NIL
+; 0F1:       488BDC           MOV RBX, RSP
+; 0F4: L2:   488BE3           MOV RSP, RBX
+; 0F7:       4C8BDF           MOV R11, RDI
+; 0FA:       488BD6           MOV RDX, RSI
+; 0FD:       41F6C301         TEST R11B, 1
+; 101:       0F8589020000     JNE L24
+; 107:       F6C201           TEST DL, 1
+; 10A:       0F857D020000     JNE L23
+; 110:       4C895DD8         MOV [RBP-40], R11
+; 114:       4883EC10         SUB RSP, 16
+; 118:       488B7DF8         MOV RDI, [RBP-8]
+; 11C:       BEFFD30150       MOV ESI, #x5001D3FF             ; ':START
+; 121:       B906000000       MOV ECX, 6
+; 126:       48892C24         MOV [RSP], RBP
+; 12A:       488BEC           MOV RBP, RSP
+; 12D:       FF1545ED9EFE     CALL [RIP-23139003]             ; HUNCHEN3::QUIC-VARINT-DECODE
+; 133:       7206             JB L3
+; 135:       498BF4           MOV RSI, R12                    ; NIL
+; 138:       488BDC           MOV RBX, RSP
+; 13B: L3:   488BE3           MOV RSP, RBX
+; 13E:       4C8B5DD8         MOV R11, [RBP-40]
+; 142:       488BCF           MOV RCX, RDI
+; 145:       488BD6           MOV RDX, RSI
+; 148:       F6C101           TEST CL, 1
+; 14B:       0F8539020000     JNE L22
+; 151:       F6C201           TEST DL, 1
+; 154:       0F852D020000     JNE L21
+; 15A:       488B7DE8         MOV RDI, [RBP-24]
+; 15E:       48D1FF           SAR RDI, 1
+; 161:       488BC1           MOV RAX, RCX
+; 164:       48D1F8           SAR RAX, 1
+; 167:       4829C7           SUB RDI, RAX
+; 16A:       48D1E7           SHL RDI, 1
+; 16D:       7108             JNO L4
+; 16F:       48D1DF           RCR RDI, 1
+; 172:       E869E7EDFE       CALL #xB8000028E0               ; SB-VM::ALLOC-SIGNED-BIGNUM-IN-RDI
+; 177: L4:   4D896D28         MOV [R13+40], R13               ; thread.pseudo-atomic-bits
+; 17B:       4D8B4558         MOV R8, [R13+88]                ; thread.cons-tlab
+; 17F:       4D8D4810         LEA R9, [R8+16]
+; 183:       4D3B4D60         CMP R9, [R13+96]
+; 187:       0F8714020000     JA L29
+; 18D:       4D894D58         MOV [R13+88], R9                ; thread.cons-tlab
+; 191: L5:   4C8B4DE8         MOV R9, [RBP-24]
+; 195:       4D8908           MOV [R8], R9
+; 198:       49897808         MOV [R8+8], RDI
+; 19C:       498D4007         LEA RAX, [R8+7]
+; 1A0:       4D316D28         XOR [R13+40], R13               ; thread.pseudo-atomic-bits
+; 1A4:       7402             JE L6
+; 1A6:       0F0B             UD2
+; 1A8: L6:   4D896D28         MOV [R13+40], R13               ; thread.pseudo-atomic-bits
+; 1AC:       4D8B4558         MOV R8, [R13+88]                ; thread.cons-tlab
+; 1B0:       4D8D4810         LEA R9, [R8+16]
+; 1B4:       4D3B4D60         CMP R9, [R13+96]
+; 1B8:       0F87F1010000     JA L30
+; 1BE:       4D894D58         MOV [R13+88], R9                ; thread.cons-tlab
+; 1C2: L7:   498900           MOV [R8], RAX
+; 1C5:       4D896008         MOV [R8+8], R12                 ; NIL
+; 1C9:       4180C807         OR R8B, 7
+; 1CD:       4D316D28         XOR [R13+40], R13               ; thread.pseudo-atomic-bits
+; 1D1:       7402             JE L8
+; 1D3:       0F0B             UD2
+; 1D5: L8:   488B45E8         MOV RAX, [RBP-24]
+; 1D9:       4829C8           SUB RAX, RCX
+; 1DC:       0F80DB010000     JO L31
+; 1E2:       4D8BF0           MOV R14, R8
+; 1E5:       488945E8         MOV [RBP-24], RAX
+; 1E9:       E950010000       JMP L15
+; 1EE:       6690             NOP
+; 1F0: L9:   498BC3           MOV RAX, R11
+; 1F3:       4883C0FE         ADD RAX, -2
+; 1F7:       4C8975D0         MOV [RBP-48], R14
+; 1FB:       4C8BD8           MOV R11, RAX
+; 1FE:       4C895DD8         MOV [RBP-40], R11
+; 202:       4883EC10         SUB RSP, 16
+; 206:       488B7DF8         MOV RDI, [RBP-8]
+; 20A:       BEFFD30150       MOV ESI, #x5001D3FF             ; ':START
+; 20F:       B906000000       MOV ECX, 6
+; 214:       48892C24         MOV [RSP], RBP
+; 218:       488BEC           MOV RBP, RSP
+; 21B:       FF1557EC9EFE     CALL [RIP-23139241]             ; HUNCHEN3::QUIC-VARINT-DECODE
+; 221:       7206             JB L10
+; 223:       498BF4           MOV RSI, R12                    ; NIL
+; 226:       488BDC           MOV RBX, RSP
+; 229: L10:  488BE3           MOV RSP, RBX
+; 22C:       4C8B75D0         MOV R14, [RBP-48]
+; 230:       4C8B5DD8         MOV R11, [RBP-40]
+; 234:       4C8BCF           MOV R9, RDI
+; 237:       488BD6           MOV RDX, RSI
+; 23A:       41F6C101         TEST R9B, 1
+; 23E:       0F8540010000     JNE L20
+; 244:       F6C201           TEST DL, 1
+; 247:       0F8534010000     JNE L19
+; 24D:       4C895DD8         MOV [RBP-40], R11
+; 251:       4C8975D0         MOV [RBP-48], R14
+; 255:       49D1F9           SAR R9, 1
+; 258:       4C894DE0         MOV [RBP-32], R9
+; 25C:       4883EC10         SUB RSP, 16
+; 260:       488B7DF8         MOV RDI, [RBP-8]
+; 264:       BEFFD30150       MOV ESI, #x5001D3FF             ; ':START
+; 269:       B906000000       MOV ECX, 6
+; 26E:       48892C24         MOV [RSP], RBP
+; 272:       488BEC           MOV RBP, RSP
+; 275:       FF15FDEB9EFE     CALL [RIP-23139331]             ; HUNCHEN3::QUIC-VARINT-DECODE
+; 27B:       7206             JB L11
+; 27D:       498BF4           MOV RSI, R12                    ; NIL
+; 280:       488BDC           MOV RBX, RSP
+; 283: L11:  488BE3           MOV RSP, RBX
+; 286:       4C8B75D0         MOV R14, [RBP-48]
+; 28A:       4C8B5DD8         MOV R11, [RBP-40]
+; 28E:       4C8B4DE0         MOV R9, [RBP-32]
+; 292:       488BD7           MOV RDX, RDI
+; 295:       4C8BD6           MOV R10, RSI
+; 298:       F6C201           TEST DL, 1
+; 29B:       0F85DD000000     JNE L18
+; 2A1:       41F6C201         TEST R10B, 1
+; 2A5:       0F85D0000000     JNE L17
+; 2AB:       488B45E8         MOV RAX, [RBP-24]
+; 2AF:       48D1F8           SAR RAX, 1
+; 2B2:       4C29C8           SUB RAX, R9
+; 2B5:       BB02000000       MOV EBX, 2
+; 2BA:       488BC8           MOV RCX, RAX
+; 2BD:       4829D9           SUB RCX, RBX
+; 2C0:       0F80FA000000     JO L32
+; 2C6:       4C8BC1           MOV R8, RCX
+; 2C9:       49D1E0           SHL R8, 1
+; 2CC:       0F80A6000000     JO L16
+; 2D2:       488D0409         LEA RAX, [RCX+RCX]
+; 2D6:       488BC8           MOV RCX, RAX
+; 2D9:       48D1F9           SAR RCX, 1
+; 2DC:       488BFA           MOV RDI, RDX
+; 2DF:       48D1FF           SAR RDI, 1
+; 2E2:       4829F9           SUB RCX, RDI
+; 2E5:       48D1E1           SHL RCX, 1
+; 2E8:       7108             JNO L12
+; 2EA:       48D1D9           RCR RCX, 1
+; 2ED:       E8EEE4EDFE       CALL #xB8000027E0               ; SB-VM::ALLOC-SIGNED-BIGNUM-IN-RCX
+; 2F2: L12:  4D896D28         MOV [R13+40], R13               ; thread.pseudo-atomic-bits
+; 2F6:       4D8B4558         MOV R8, [R13+88]                ; thread.cons-tlab
+; 2FA:       4D8D4820         LEA R9, [R8+32]
+; 2FE:       4D3B4D60         CMP R9, [R13+96]
+; 302:       0F87BB000000     JA L33
+; 308:       4D894D58         MOV [R13+88], R9                ; thread.cons-tlab
+; 30C: L13:  4D8D4817         LEA R9, [R8+23]
+; 310:       4D8908           MOV [R8], R9
+; 313:       4D897008         MOV [R8+8], R14
+; 317:       49894010         MOV [R8+16], RAX
+; 31B:       49894818         MOV [R8+24], RCX
+; 31F:       4180C807         OR R8B, 7
+; 323:       4D316D28         XOR [R13+40], R13               ; thread.pseudo-atomic-bits
+; 327:       7402             JE L14
+; 329:       0F0B             UD2
+; 32B: L14:  4D8BF0           MOV R14, R8
+; 32E:       4829D0           SUB RAX, RDX
+; 331:       0F809A000000     JO L34
+; 337:       488945E8         MOV [RBP-24], RAX
+; 33B:       498BD2           MOV RDX, R10
+; 33E: L15:  4D85DB           TEST R11, R11
+; 341:       0F8FA9FEFFFF     JG L9
+; 347:       488955E0         MOV [RBP-32], RDX
+; 34B:       498BFE           MOV RDI, R14
+; 34E:       4883EC10         SUB RSP, 16
+; 352:       B902000000       MOV ECX, 2
+; 357:       48892C24         MOV [RSP], RBP
+; 35B:       488BEC           MOV RBP, RSP
+; 35E:       FF153CBE9DFE     CALL [RIP-23216580]             ; SB-IMPL::LIST-NREVERSE
+; 364:       488B55E0         MOV RDX, [RBP-32]
+; 368:       488B75F0         MOV RSI, [RBP-16]
+; 36C:       488D5D10         LEA RBX, [RBP+16]
+; 370:       B906000000       MOV ECX, 6
+; 375:       F9               STC
+; 376:       C9               LEAVE
+; 377:       C3               RET
+; 378: L16:  CC5D             INT3 93                         ; OBJECT-NOT-FIXNUM-ERROR
+; 37A:       06               BYTE #X06                       ; RCX(s)
+; 37B: L17:  CC5D             INT3 93                         ; OBJECT-NOT-FIXNUM-ERROR
+; 37D:       28               BYTE #X28                       ; R10(d)
+; 37E: L18:  CC5D             INT3 93                         ; OBJECT-NOT-FIXNUM-ERROR
+; 380:       08               BYTE #X08                       ; RDX(d)
+; 381: L19:  CC5D             INT3 93                         ; OBJECT-NOT-FIXNUM-ERROR
+; 383:       08               BYTE #X08                       ; RDX(d)
+; 384: L20:  CC5D             INT3 93                         ; OBJECT-NOT-FIXNUM-ERROR
+; 386:       24               BYTE #X24                       ; R9(d)
+; 387: L21:  CC5D             INT3 93                         ; OBJECT-NOT-FIXNUM-ERROR
+; 389:       08               BYTE #X08                       ; RDX(d)
+; 38A: L22:  CC5D             INT3 93                         ; OBJECT-NOT-FIXNUM-ERROR
+; 38C:       04               BYTE #X04                       ; RCX(d)
+; 38D: L23:  CC5D             INT3 93                         ; OBJECT-NOT-FIXNUM-ERROR
+; 38F:       08               BYTE #X08                       ; RDX(d)
+; 390: L24:  CC5D             INT3 93                         ; OBJECT-NOT-FIXNUM-ERROR
+; 392:       2C               BYTE #X2C                       ; R11(d)
+; 393: L25:  CC5D             INT3 93                         ; OBJECT-NOT-FIXNUM-ERROR
+; 395:       08               BYTE #X08                       ; RDX(d)
+; 396: L26:  CC5D             INT3 93                         ; OBJECT-NOT-FIXNUM-ERROR
+; 398:       1C               BYTE #X1C                       ; RDI(d)
+; 399: L27:  CC5D             INT3 93                         ; OBJECT-NOT-FIXNUM-ERROR
+; 39B:       08               BYTE #X08                       ; RDX(d)
+; 39C: L28:  CC5D             INT3 93                         ; OBJECT-NOT-FIXNUM-ERROR
+; 39E:       1C               BYTE #X1C                       ; RDI(d)
+; 39F:       CC0F             INT3 15                         ; Invalid argument count trap
+; 3A1: L29:  6A10             PUSH 16
+; 3A3:       E8B8C2EDFE       CALL #xB800000660               ; SB-VM::LIST-ALLOC-TRAMP
+; 3A8:       4158             POP R8
+; 3AA:       E9E2FDFFFF       JMP L5
+; 3AF: L30:  6A10             PUSH 16
+; 3B1:       E8AAC2EDFE       CALL #xB800000660               ; SB-VM::LIST-ALLOC-TRAMP
+; 3B6:       4158             POP R8
+; 3B8:       E905FEFFFF       JMP L7
+; 3BD: L31:  CC2F             INT3 47                         ; SUB-OVERFLOW-ERROR
+; 3BF:       01               BYTE #X01                       ; RAX(a)
+; 3C0: L32:  CC2F             INT3 47                         ; SUB-OVERFLOW-ERROR
+; 3C2:       06               BYTE #X06                       ; RCX(s)
+; 3C3: L33:  6A20             PUSH 32
+; 3C5:       E896C2EDFE       CALL #xB800000660               ; SB-VM::LIST-ALLOC-TRAMP
+; 3CA:       4158             POP R8
+; 3CC:       E93BFFFFFF       JMP L13
+; 3D1: L34:  CC2F             INT3 47                         ; SUB-OVERFLOW-ERROR
+; 3D3:       01               BYTE #X01                       ; RAX(a)

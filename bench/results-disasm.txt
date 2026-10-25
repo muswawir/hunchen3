@@ -1,0 +1,17 @@
+This is SBCL 2.6.8, an implementation of ANSI Common Lisp.
+More information about SBCL is available at <http://www.sbcl.org/>.
+
+SBCL is free software, provided as is, with absolutely no warranty.
+It is mostly in the public domain; some portions are provided under
+BSD-style licenses.  See the CREDITS and COPYING files in the
+distribution for more information.
+huffman-decode/300B | iters=3000 | us/op=2.667 | B/op=261.1
+huffman-encoded-length | iters=10000 | us/op=0.100 | B/op=0.0
+ws-frame-encode/1K | iters=20000 | us/op=3.000 | B/op=1055.7
+ws-frame-decode/1K | iters=20000 | us/op=29.401 | B/op=2286.3
+ws-frame-decode/1K-unmasked | iters=20000 | us/op=26.750 | B/op=1261.2
+ws-base64-encode/64B | iters=20000 | us/op=0.600 | B/op=446.4
+ws-accept-key | iters=20000 | us/op=6.000 | B/op=1805.3
+qf-encode+decode-ack | iters=10000 | us/op=0.300 | B/op=203.1
+huffman-encode/300B | iters=3000 | us/op=1.333 | B/op=87.3
+qpack-decode-block/resp8 | iters=1000 | us/op=16.001 | B/op=3013.2

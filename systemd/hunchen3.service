@@ -1,0 +1,30 @@
+[Unit]
+Description=Hunchen3 High-Performance Web Server
+Requires=hunchen3.socket
+After=network.target hunchen3.socket
+
+[Service]
+Type=simple
+# Current executable symlink managed by hunchen3-upgrade
+ExecStart=/opt/hunchen3/current/hunchen3-server
+Restart=on-failure
+RestartSec=2s
+KillMode=mixed
+# SIGTERM starts a drain: the accept loop halts, in-flight requests get
+# HUNCHEN3_DRAIN_TIMEOUT seconds (default 10) to finish, then the process exits
+# 0. TimeoutStopSec must stay comfortably ABOVE the drain budget, otherwise
+# SIGKILL arrives mid-drain and every request still running dies with it.
+TimeoutStopSec=15
+KillSignal=SIGTERM
+
+# Drain budget, in seconds. Override per host with `systemctl edit` or the
+# environment file; keep TimeoutStopSec >= this + 5.
+Environment=HUNCHEN3_DRAIN_TIMEOUT=10
+
+# Hardening / Sandboxing
+LimitNOFILE=65536
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,76 @@
+
+Number of samples:     2000
+Unique traces:         20
+Alloc interval:        1 regions (approximately 32 kB)
+Total sampling amount: 2000 regions (approximately 64000 kB)
+Graph cycles:        0
+Sampled threads:
+   #<THREAD tid=598977 "main thread" RUNNING {1200D48003}> (4520/1048576 bytes, 20 hash buckets)
+
+           Self        Total        Cumul
+  Nr  Count     %  Count     %  Count     %    Calls  Function
+------------------------------------------------------------------------
+   1   1985  99.3   1985  99.3   1985  99.3        -  ALLOC-TRAMP
+   2      5   0.3      5   0.3   1990  99.5        -  foreign function listify_rest_arg
+   3      5   0.3      5   0.3   1995  99.8        -  SYS-ALLOC-TRAMP
+   4      3   0.2      3   0.2   1998  99.9        -  SYS-LIST-ALLOC-TRAMP
+   5      2   0.1      2   0.1   2000 100.0        -  LIST-ALLOC-TRAMP
+   6      0   0.0   2000 100.0   2000 100.0        -  WORKLOAD
+   7      0   0.0   2000 100.0   2000 100.0        -  top level form
+   8      0   0.0   2000 100.0   2000 100.0        -  (FLET "G" :IN SB-C::%COMPILE-IN-LEXENV)
+   9      0   0.0   2000 100.0   2000 100.0        -  SB-C::%COMPILE-IN-LEXENV
+  10      0   0.0   2000 100.0   2000 100.0        -  SB-C:EVAL-WITH-COMPILE-IN-LEXENV
+  11      0   0.0   2000 100.0   2000 100.0        -  SB-IMPL::%SIMPLE-EVAL
+  12      0   0.0   2000 100.0   2000 100.0        -  SB-INT:SIMPLE-EVAL-IN-LEXENV
+  13      0   0.0   2000 100.0   2000 100.0        -  SB-EXT:EVAL-TLF
+  14      0   0.0   2000 100.0   2000 100.0        -  (LABELS SB-FASL::EVAL-FORM :IN SB-INT:LOAD-AS-SOURCE)
+  15      0   0.0   2000 100.0   2000 100.0        -  (LAMBDA (SB-KERNEL:FORM &KEY :CURRENT-INDEX &ALLOW-OTHER-KEYS) :IN SB-INT:LOAD-AS-SOURCE)
+  16      0   0.0   2000 100.0   2000 100.0        -  SB-C::%DO-FORMS-FROM-INFO
+  17      0   0.0   2000 100.0   2000 100.0        -  SB-INT:LOAD-AS-SOURCE
+  18      0   0.0   2000 100.0   2000 100.0        -  (LABELS SB-FASL::LOAD-STREAM-1 :IN LOAD)
+  19      0   0.0   2000 100.0   2000 100.0        -  SB-FASL::CALL-WITH-LOAD-BINDINGS
+  20      0   0.0   2000 100.0   2000 100.0        -  LOAD
+  21      0   0.0   2000 100.0   2000 100.0        -  SB-IMPL::PROCESS-EVAL/LOAD-OPTIONS
+  22      0   0.0   2000 100.0   2000 100.0        -  SB-IMPL::TOPLEVEL-INIT
+  23      0   0.0   2000 100.0   2000 100.0        -  (FLET SB-UNIX::BODY :IN SB-IMPL::START-LISP)
+  24      0   0.0   2000 100.0   2000 100.0        -  (FLET "WITHOUT-INTERRUPTS-BODY-3" :IN SB-IMPL::START-LISP)
+  25      0   0.0   2000 100.0   2000 100.0        -  SB-IMPL::%START-LISP
+  26      0   0.0   2000 100.0   2000 100.0        -  foreign function call_into_lisp_
+  27      0   0.0   1955  97.8   2000 100.0        -  DECHUNK-STREAM
+  28      0   0.0     32   1.6   2000 100.0        -  (SB-PCL::FAST-METHOD SB-GRAY:STREAM-WRITE-SEQUENCE (TRIVIAL-GRAY-STREAMS:FUNDAMENTAL-OUTPUT-STREAM T))
+  29      0   0.0     32   1.6   2000 100.0        -  SB-IMPL::WRITE-SEQ-IMPL
+  30      0   0.0     32   1.6   2000 100.0        -  WRITE-SEQUENCE
+  31      0   0.0     32   1.6   2000 100.0        -  WRITE-FRAME
+  32      0   0.0     31   1.5   2000 100.0        -  SB-VM::EXTEND-VECTOR
+  33      0   0.0     31   1.5   2000 100.0        -  VECTOR-PUSH-EXTEND
+  34      0   0.0     31   1.5   2000 100.0        -  (SB-PCL::FAST-METHOD TRIVIAL-GRAY-STREAMS:STREAM-WRITE-SEQUENCE (FLEXI-STREAMS::VECTOR-OUTPUT-STREAM T T T))
+  35      0   0.0     30   1.5   2000 100.0        -  SB-VM::REALLOCATE-VECTOR-WITH-WIDETAG
+  36      0   0.0      7   0.4   2000 100.0        -  (SB-PCL::FAST-METHOD MAKE-INSTANCE (CLASS))
+  37      0   0.0      7   0.4   2000 100.0        -  FLEXI-STREAMS:OCTETS-TO-STRING
+  38      0   0.0      7   0.4   2000 100.0        -  HUNCHEN3::HPACK-DECODE-STRING
+  39      0   0.0      7   0.4   2000 100.0        -  QPACK-DECODE-BLOCK
+  40      0   0.0      3   0.2   2000 100.0        -  LISTIFY-&REST
+  41      0   0.0      3   0.2   2000 100.0        -  SB-PCL::ALLOCATE-STANDARD-INSTANCE
+  42      0   0.0      2   0.1   2000 100.0        -  (SB-PCL::FAST-METHOD SB-GRAY:STREAM-READ-SEQUENCE (TRIVIAL-GRAY-STREAMS:FUNDAMENTAL-INPUT-STREAM T))
+  43      0   0.0      2   0.1   2000 100.0        -  SYS-LISTIFY-&REST
+  44      0   0.0      2   0.1   2000 100.0        -  SB-PCL::PLIST-KEYS
+  45      0   0.0      2   0.1   2000 100.0        -  SB-PCL::CHECK-MI-INITARGS
+  46      0   0.0      2   0.1   2000 100.0        -  HUNCHEN3::HPACK-ENCODE-STRING
+  47      0   0.0      2   0.1   2000 100.0        -  QPACK-ENCODE-BLOCK
+  48      0   0.0      1   0.1   2000 100.0        -  (SB-PCL::FAST-METHOD SHARED-INITIALIZE (SB-PCL::SLOT-OBJECT T))
+  49      0   0.0      1   0.1   2000 100.0        -  READ-FRAME
+  50      0   0.0      1   0.1   2000 100.0        -  (MAKE-INSTANCE FLEXI-STREAMS::VECTOR-INPUT-STREAM)
+  51      0   0.0      1   0.1   2000 100.0        -  SB-VM::DATA-VECTOR-FROM-INITS
+  52      0   0.0      1   0.1   2000 100.0        -  SB-KERNEL:%MAKE-ARRAY
+  53      0   0.0      1   0.1   2000 100.0        -  (SB-PCL::FAST-METHOD FLEXI-STREAMS:GET-OUTPUT-STREAM-SEQUENCE (FLEXI-STREAMS:IN-MEMORY-OUTPUT-STREAM))
+  54      0   0.0      1   0.1   2000 100.0        -  (FLET "WITHOUT-GCING-BODY-" :IN SB-KERNEL:SUB-GC)
+  55      0   0.0      1   0.1   2000 100.0        -  (FLET "WITHOUT-INTERRUPTS-BODY-" :IN SB-KERNEL:SUB-GC)
+  56      0   0.0      1   0.1   2000 100.0        -  SB-KERNEL:SUB-GC
+  57      0   0.0      1   0.1   2000 100.0        -  (MAKE-INSTANCE FLEXI-STREAMS::VECTOR-OUTPUT-STREAM)
+  58      0   0.0      1   0.1   2000 100.0        -  FLEXI-STREAMS:STRING-TO-OCTETS
+  59      0   0.0      1   0.1   2000 100.0        -  FLEXI-STREAMS::MAKE-EXTERNAL-FORMAT%
+  60      0   0.0      1   0.1   2000 100.0        -  foreign function funcall1
+  61      0   0.0      1   0.1   2000 100.0        -  foreign function maybe_gc
+  62      0   0.0      1   0.1   2000 100.0        -  foreign function interrupt_handle_pending
+------------------------------------------------------------------------
+          0   0.0                                     elsewhere
