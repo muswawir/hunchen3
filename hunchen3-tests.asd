@@ -15,6 +15,7 @@
                              (:file "limits-test")
                              (:file "body-deadline-test")
                              (:file "h3-listener-test")
+                             (:file "sni-test")
                              (:file "rate-test")
                              (:file "shutdown-test")
                              (:file "upgrade-test")

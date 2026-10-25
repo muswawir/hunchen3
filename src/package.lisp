@@ -70,6 +70,11 @@
    #:edge-site-h3-cert-file #:edge-site-h3-key-file
    #:alt-svc-for-host #:*h3-alt-svc-ma*
    #:edge-h3-start #:edge-h3-stop #:*edge-h3-listeners*
+   ;; server-side SNI: several certificates on one port (sni.lisp)
+   #:install-server-sni #:sni-context-for #:sni-clear-context-cache
+   #:sni-ensure-mapping #:sni-mapping-from-sites #:sni-normalize-name
+   #:edge-site-ssl-certificate-file #:edge-site-ssl-privatekey-file
+   #:edge-site-ssl-privatekey-password
    #:edge-site-static-root #:edge-site-static-enabled
    #:edge-site-static-cache-control
    ;; static files from disk (etag, ranges, conditional GET)

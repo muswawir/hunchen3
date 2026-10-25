@@ -30,7 +30,15 @@ Serve this on its own port; clients must send the connection preface
 immediately (curl --http2-prior-knowledge)."))
 
 (defclass h2-ssl-acceptor (h2-acceptor-mixin hunchentoot:ssl-acceptor)
-  ()
+  ((sni-certificates :initarg :sni-certificates
+                      :accessor sni-certificates
+                      :initform nil
+                      :documentation "SNI table: an alist of (HOSTNAME CERT-FILE
+KEY-FILE &optional PASSWORD). A ClientHello naming HOSTNAME (compared
+case-insensitively) is served CERT-FILE instead of the acceptor's default
+certificate. NIL disables SNI entirely: one certificate, no servername
+callback, behaviour exactly as before. When NIL, sites in *EDGE-SITES*
+carrying :ssl-certificate-file + :ssl-privatekey-file are used instead."))
   (:documentation "TLS acceptor with ALPN. Clients negotiating \"h2\"
 get HTTP/2; \"http/1.1\" or no ALPN get Hunchentoot's normal loop."))
 
@@ -128,6 +136,27 @@ get HTTP/2; \"http/1.1\" or no ALPN get Hunchentoot's normal loop."))
    exists in this libssl. Calling it is the test; the answer is cached."
   (install-server-alpn))
 
+(defun sni-mapping-for-acceptor (acceptor)
+  "The SNI table for ACCEPTOR's next handshake: an alist of
+   (DOWNCASED-NAME CERT KEY PASSWORD), or NIL when SNI is off.
+
+   The acceptor's own :SNI-CERTIFICATES wins when present; otherwise the
+   live edge config contributes every site carrying a certificate. Either
+   way a bad entry never breaks the handshake: unusable entries are left
+   out here (logged), and whatever is left is what the servername
+   callback may switch to — anything else keeps the default certificate."
+  (let ((raw (if (and (typep acceptor 'h2-ssl-acceptor)
+                      (sni-certificates acceptor))
+                 (loop for entry in (sni-certificates acceptor)
+                       collect (destructuring-bind (host cert key &optional password)
+                                   entry
+                                 (list (sni-normalize-name host) cert key password)))
+                 (sni-mapping-from-sites *edge-sites*))))
+    (loop for entry in raw
+          when (and (plusp (length (first entry)))
+                    (second entry) (third entry))
+          collect entry)))
+
 (defun make-tls-server-stream (acceptor stream)
   "TLS-wrap STREAM for ACCEPTOR, with ALPN when this libssl allows it.
 
@@ -137,6 +166,11 @@ get HTTP/2; \"http/1.1\" or no ALPN get Hunchentoot's normal loop."))
    only http/1.1 — a client that then speaks h2 to a connection handled by the
    HTTP/1.1 loop would hang, which is exactly the bug this binding prevents.
 
+   SNI follows the same install-once, per-connection-preference discipline
+   (sni.lisp): *SNI-MAPPING* is bound here, and the servername callback is
+   installed only when there is a mapping to consult. No mapping means no
+   callback and no behaviour change.
+
    One wrapping call: the previous version piped the wrapped stream into
    CALL-NEXT-METHOD, which reached Hunchentoot's own ssl-acceptor method and
    wrapped it a second time."
@@ -145,8 +179,21 @@ get HTTP/2; \"http/1.1\" or no ALPN get Hunchentoot's normal loop."))
         (password (hunchentoot:acceptor-ssl-privatekey-password acceptor))
         (*alpn-preference* (if (h2-enabled-p acceptor)
                                '("h2" "http/1.1")
-                               '("http/1.1"))))
+                               '("http/1.1")))
+        ;; A broken SNI knob turns SNI off (logged), never TLS: the
+        ;; handshake must survive a typo exactly as it survives no knob.
+        (*sni-mapping* (handler-case (sni-mapping-for-acceptor acceptor)
+                         (error (e)
+                           (log-connection-error acceptor "sni mapping" e)
+                           nil))))
     (alpn-supported-p)
+    (when *sni-mapping*
+      (when (install-server-sni)
+        ;; Bad SNI entries are found here, loudly, while the handshake
+        ;; still falls back to the default certificate per connection.
+        (handler-case (sni-ensure-mapping *sni-mapping*)
+          (error (e)
+            (log-connection-error acceptor "sni context" e)))))
     (cl+ssl:make-ssl-server-stream
      stream :certificate certificate :key key :password password)))
 

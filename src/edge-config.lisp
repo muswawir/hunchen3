@@ -18,9 +18,14 @@
 ;;; so a typo (`:max-body-byte`) fails the reload instead of silently serving
 ;;; the default.
 ;;;
-;;; Certificates are deliberately not part of this file: cl+ssl re-reads the
-;;; certificate and key on every handshake (see cert-rotate.lisp), so a renewed
-;;; certificate needs no reload at all.
+;;; The default certificate is deliberately not part of this file: cl+ssl
+;;; re-reads the certificate and key on every handshake (see
+;;; cert-rotate.lisp), so a renewed default certificate needs no reload at
+;;; all. Per-site :ssl-certificate-file / :ssl-privatekey-file paths ARE
+;;; accepted here, but only as SNI selectors (sni.lisp): they name which
+;;; hostname gets which certificate on the shared TLS port. SNI contexts
+;;; are built once and cached, so a rotated SNI file needs
+;;; SNI-CLEAR-CONTEXT-CACHE before new handshakes pick it up.
 (in-package #:hunchen3)
 
 (defvar *edge-sites* nil
@@ -50,6 +55,7 @@
 (defparameter *edge-site-keys*
   '(:hostname :apex :server-header :max-body-bytes :security-headers
     :proxy-read-timeout :backend-port :acme-root :https-only
+    :ssl-certificate-file :ssl-privatekey-file :ssl-privatekey-password
     :static-root :static-enabled :static-cache-control
     :h3-enabled :h3-port :h3-cert-file :h3-key-file)
   "Every key a site plist may carry. Anything else fails validation.")
@@ -69,6 +75,9 @@
          (max-body (funcall get :max-body-bytes nil))
          (static-root (funcall get :static-root nil))
          (static-cache (funcall get :static-cache-control nil))
+         (sni-cert (funcall get :ssl-certificate-file nil))
+         (sni-key (funcall get :ssl-privatekey-file nil))
+         (sni-password (funcall get :ssl-privatekey-password nil))
          (h3-port (funcall get :h3-port nil))
          (h3-cert (funcall get :h3-cert-file nil))
          (h3-key (funcall get :h3-key-file nil)))
@@ -80,6 +89,12 @@
       (error "site ~a: :static-root must be a string or omitted" host))
     (unless (or (null static-cache) (stringp static-cache))
       (error "site ~a: :static-cache-control must be a string or omitted" host))
+    (unless (or (null sni-cert) (stringp sni-cert))
+      (error "site ~a: :ssl-certificate-file must be a string or omitted" host))
+    (unless (or (null sni-key) (stringp sni-key))
+      (error "site ~a: :ssl-privatekey-file must be a string or omitted" host))
+    (unless (or (null sni-password) (stringp sni-password))
+      (error "site ~a: :ssl-privatekey-password must be a string or omitted" host))
     (unless (or (null h3-port) (integerp h3-port))
       (error "site ~a: :h3-port must be an integer or omitted" host))
     (unless (or (null h3-cert) (stringp h3-cert))
@@ -96,6 +111,9 @@
      :backend-port (funcall get :backend-port nil)
      :acme-root (funcall get :acme-root nil)
      :https-only (funcall get :https-only nil)
+     :ssl-certificate-file sni-cert
+     :ssl-privatekey-file sni-key
+     :ssl-privatekey-password sni-password
      :static-root static-root
      :static-enabled (funcall get :static-enabled nil)
      :static-cache-control static-cache
