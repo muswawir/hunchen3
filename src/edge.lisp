@@ -54,7 +54,13 @@
   (proxy-read-timeout 300 :type integer)
   (backend-port nil)
   (acme-root nil :type (or null string))
-  (https-only nil :type boolean))
+  (https-only nil :type boolean)
+  ;; HSTS (tls-policy.lisp): nil max-age means off, which is the
+  ;; default. Enabling is per-site because the preload list is
+  ;; per-domain; see SITE-HSTS-VALUE and REQUEST-HSTS-VALUE.
+  (hsts-max-age nil :type (or null integer))
+  (hsts-include-subdomains nil :type boolean)
+  (hsts-preload nil :type boolean))
 
 (defun normalize-host (host)
   "Downcase HOST and strip any :port suffix. Returns \"\" for nil.
@@ -205,7 +211,23 @@
                          errors))
                  (when (zerop (length (edge-site-server-header site)))
                    (push (format nil "site ~a has an empty Server header" apex)
-                         errors)))))))
+                         errors))
+                 ;; HSTS coherence (tls-policy.lisp): a preload flag that
+                 ;; can never take effect is a typo until proven otherwise.
+                 (let ((max-age (edge-site-hsts-max-age site)))
+                   (when (and (not (null max-age))
+                              (or (not (integerp max-age)) (minusp max-age)))
+                     (push (format nil "site ~a has a non-integer or negative HSTS max-age" apex)
+                           errors))
+                   (when (and (edge-site-hsts-preload site)
+                              (not (edge-site-hsts-include-subdomains site)))
+                     (push (format nil "site ~a sets HSTS preload without includeSubDomains" apex)
+                           errors))
+                   (when (and (edge-site-hsts-preload site)
+                              (or (null max-age)
+                                  (and (integerp max-age) (< max-age 31536000))))
+                     (push (format nil "site ~a sets HSTS preload with max-age below 31536000" apex)
+                           errors))))))))
     (nreverse errors)))
 
 (defparameter *acme-prefix* "/.well-known/acme-challenge/"

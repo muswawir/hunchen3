@@ -49,7 +49,8 @@
 
 (defparameter *edge-site-keys*
   '(:hostname :apex :server-header :max-body-bytes :security-headers
-    :proxy-read-timeout :backend-port :acme-root :https-only)
+    :proxy-read-timeout :backend-port :acme-root :https-only
+    :hsts-max-age :hsts-include-subdomains :hsts-preload)
   "Every key a site plist may carry. Anything else fails validation.")
 
 (defun edge-plist->site (plist)
@@ -69,6 +70,10 @@
       (error "site has no :hostname string"))
     (unless (or (null max-body) (and (integerp max-body) (not (minusp max-body))))
       (error "site ~a: :max-body-bytes must be a non-negative integer" host))
+    (let ((hsts-max-age (funcall get :hsts-max-age nil)))
+      (unless (or (null hsts-max-age)
+                  (and (integerp hsts-max-age) (not (minusp hsts-max-age))))
+        (error "site ~a: :hsts-max-age must be a non-negative integer or NIL (off)" host)))
     (make-edge-site
      :hostname (funcall get :hostname "")
      :apex (funcall get :apex (funcall get :hostname ""))
@@ -78,7 +83,10 @@
      :proxy-read-timeout (or (funcall get :proxy-read-timeout nil) 300)
      :backend-port (funcall get :backend-port nil)
      :acme-root (funcall get :acme-root nil)
-     :https-only (funcall get :https-only nil))))
+     :https-only (funcall get :https-only nil)
+     :hsts-max-age (funcall get :hsts-max-age nil)
+     :hsts-include-subdomains (funcall get :hsts-include-subdomains nil)
+     :hsts-preload (funcall get :hsts-preload nil))))
 
 (defun edge-sites-from-form (form)
   "FORM is the whole config file: a list of site plists. Returns a site list.

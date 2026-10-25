@@ -33,6 +33,10 @@
                              ;; server-side ALPN (SSL_CTX_set_alpn_select_cb):
                              ;; without it no browser will speak h2 over TLS
                              (:file "alpn")
+                             ;; TLS policy: HSTS + cipher/version knobs on the
+                             ;; shared cl+ssl context (before h2-acceptor and
+                             ;; server, which both build on it)
+                             (:file "tls-policy")
                              (:file "h2-acceptor")
                              (:file "cert-rotate")
                              (:file "qpack-table")
