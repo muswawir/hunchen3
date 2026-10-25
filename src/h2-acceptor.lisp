@@ -197,8 +197,35 @@ get HTTP/2; \"http/1.1\" or no ALPN get Hunchentoot's normal loop."))
         (handler-case (sni-ensure-mapping *sni-mapping*)
           (error (e)
             (log-connection-error acceptor "sni context" e)))))
-    (cl+ssl:make-ssl-server-stream
-     stream :certificate certificate :key key :password password)))
+    (let ((stream (cl+ssl:make-ssl-server-stream
+                   stream :certificate certificate :key key :password password)))
+      ;; Hunchentoot closes connections with :ABORT T; see CLEAN-CLOSE-SSL-STREAM.
+      (change-class stream 'clean-close-ssl-stream))))
+
+;;; --- closing without truncating -------------------------------------------
+;;;
+;;; HUNCHENTOOT's PROCESS-CONNECTION ends every connection with
+;;; (CLOSE STREAM :ABORT T), and CL+SSL's :ABORT T branch frees the SSL handle
+;;; *without* SSL_shutdown. A response delimited by close instead of by a
+;;; Content-Length therefore reaches the client truncated: the bytes and the
+;;; hop count are right, the close_notify is missing. Measured on the box that
+;;; had run nginx: every https www -> apex 301 delivered its 301 and then
+;;; failed the read — curl "(56) OpenSSL SSL_read: unexpected eof while
+;;; reading", five times out of five — while keep-alive 200s were clean,
+;;; because there the client closes first and never sees the server's abort.
+;;;
+;;; "Abort" means "skip the graceful shutdown"; the only cost of refusing it is
+;;; one write to a peer that may already be gone, and CL+SSL raises instead of
+;;; hanging when it is. So this class forwards every close as an orderly one
+;;; and falls back to the abort it was asked for only if that fails.
+
+(defclass clean-close-ssl-stream (cl+ssl::ssl-server-stream) ()
+  (:documentation "An SSL server stream that always sends close_notify."))
+
+(defmethod close ((stream clean-close-ssl-stream) &key abort)
+  (declare (ignore abort))
+  (handler-case (call-next-method stream :abort nil)
+    (error () (call-next-method stream :abort t))))
 
 ;;; --- the default certificate's CHAIN --------------------------------------
 ;;;

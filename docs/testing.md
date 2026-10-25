@@ -13,10 +13,11 @@ All suites, current counts: `:hunchen3-quic-routing` (4),
 `:hunchen3-static` (84), `:hunchen3-body-deadline` (57),
 `:hunchen3-h3-listener` (30), `:hunchen3-sni` (16),
 `:hunchen3-tls-policy` (14), `:hunchen3-tls-wire` (13),
-`:hunchen3-tls-chain` (3), `:hunchen3-shutdown` (29),
+`:hunchen3-tls-chain` (3), `:hunchen3-tls-close` (4),
+`:hunchen3-shutdown` (29),
 `:hunchen3-upgrade` (47), `:hunchen3-edge-reload` (37),
 `:hunchen3-edge-apply` (28), `:hunchen3-compress` (28),
-`:hunchen3-h3-stream` (15) — 776 checks, all green in one process,
+`:hunchen3-h3-stream` (15) — 780 checks, all green in one process,
 in that order, zero cross-suite noise (no leaked threads, no stray
 `*error-output*` chatter: teardown is orderly everywhere, see
 [ws-transport](ws-transport.md)).
@@ -195,6 +196,16 @@ and a client that trusts **only the root** reports
 `Verify return code: 0 (ok)`. A control run in the same shape — the leaf file
 instead of the fullchain — yields exactly one certificate, which is what
 makes the assertion meaningful rather than decorative.
+
+## Closing the connection (`tests/tls-close-test.lisp`)
+
+`:hunchen3-tls-close` is the suite that would have caught the truncated
+`www` redirect before a client did. It asks a real TLS server for a response
+with `Connection: close` and reads to EOF with `openssl s_client`; a server
+that skips `SSL_shutdown` makes s_client print "unexpected eof while
+reading", which is exactly what prod's clients reported. Two connections run
+in a row so handle reuse is exercised too. Against the previous behaviour the
+suite fails; with `clean-close-ssl-stream` in place it passes.
 
 ## Cert-rotation stress (`tests/cert-stress-test.lisp`)
 

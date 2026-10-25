@@ -18,6 +18,7 @@
                              (:file "sni-test")
                              (:file "tls-wire-test")
                              (:file "tls-chain-test")
+                             (:file "tls-close-test")
                              (:file "rate-test")
                              (:file "shutdown-test")
                              (:file "upgrade-test")

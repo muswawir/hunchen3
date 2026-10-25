@@ -306,6 +306,26 @@ each handshake, and `SSL_CTX_use_certificate_chain_file` *replaces* the
 previous chain rather than appending to it (measured on one process — chain,
 then leaf-only, then chain again, gives 3, 1, 3 certificates on the wire).
 
+## Closing: a response must not end in a truncation
+
+Hunchentoot's `process-connection` ends every connection with
+`(close stream :abort t)`, and cl+ssl's `:abort t` branch frees the SSL handle
+**without** `SSL_shutdown`. Every close-delimited response therefore reached
+the client truncated — the bytes and the hop count right, the `close_notify`
+missing. Measured on the box that had run nginx: `https://www.deepreed.com/`
+answered its `301` and then failed the read, five tries out of five
+(`curl: (56) OpenSSL SSL_read: unexpected eof while reading`), while
+keep-alive `200`s were clean because there the client closes first.
+
+`make-tls-server-stream` now hands back a `clean-close-ssl-stream`, whose
+`close` forwards every close as an orderly one and only falls back to the
+abort it was asked for if the orderly shutdown itself fails. "Abort" means
+"skip the graceful shutdown"; refusing it costs one write to a peer that may
+already be gone. `tests/tls-close-test.lisp` drives a real TLS client with
+`Connection: close` and reads to EOF; against the old behaviour it fails with
+the same `unexpected eof` prod reported, which is what makes it worth
+keeping.
+
 ## HSTS: verified on the wire
 
 `:hsts-max-age` (with optional `:hsts-include-subdomains` and `:hsts-preload`)
