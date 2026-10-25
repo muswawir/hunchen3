@@ -43,7 +43,7 @@ with QUIC-TRANSPORT-REQUIRED."))
              :detail "backend needs :rsa-key-path and :cert-path"))
     (quic-listen :host host :port port
                  :rsa-key (load-rsa-private-key rsa-key-path)
-                 :cert-der (read-der-file cert-path))))
+                 :cert-der (read-der-or-pem-file cert-path))))
 
 (defmethod hunchentoot:start ((acceptor http3-acceptor-mixin))
   (let ((backend (quic-backend acceptor)))
