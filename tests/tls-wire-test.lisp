@@ -166,7 +166,24 @@
    still serves with min-version 1.3 applied.
 
    When someone wires the policy to the context the acceptor actually
-   uses, THIS TEST MUST FLIP: the TLS 1.2 handshake should then fail."
+   uses, THIS TEST MUST FLIP: the TLS 1.2 handshake should then fail.
+
+   Investigation so far, so the next attempt does not repeat it:
+   - cl+ssl's WITH-NEW-SSL really does build the handle from
+     *SSL-GLOBAL-CONTEXT*, and SNI proves that context is in play (its
+     servername callback is installed there and fires), so "the wrong
+     context is targeted" is NOT the explanation.
+   - APPLY-TLS-POLICY reports success (SSL_CTX_set_min_proto_version
+     returns non-zero) and still does not constrain the handshake.
+   - Building a separate policy SSL_CTX with MAKE-CONTEXT
+     (:min-proto-version 1.3, verify NONE) and binding it around
+     MAKE-SSL-SERVER-STREAM with CL+SSL:WITH-GLOBAL-CONTEXT also left
+     TLS 1.2 working (measured, then reverted — unverified code does not
+     ship). HUNCHEN3's own INITIALIZE-CONNECTION-STREAM method is the one
+     that runs, so the binding was on the live path.
+   - Next step: compare the SSL_CTX pointer at handshake time
+     (SSL_get_SSL_CTX) against the one the policy was applied to, rather
+     than reasoning about cl+ssl's wrappers."
   (%tw-with-acceptor (acc tw-acceptor)
     (let ((port (hunchentoot:acceptor-port acc)))
       (fiveam:is (search "SSL-Session"
