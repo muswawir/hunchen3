@@ -210,9 +210,15 @@ preflight() {
     logfile="$(mktemp "${TMPDIR:-/tmp}/hunchen3-preflight.XXXXXX.log")"
     log "Pre-flighting the new image on port ${port}: Swank disabled (HUNCHEN3_SWANK=0), admission limits off, live service untouched"
     # HUNCHEN3_SWANK=0: the live image may already hold the Swank port.
+    # DEEPREED_SWANK_PORT= / SWANK_PORT=: a deepreed image starts Swank through
+    # maybe-start-swank, which reads THOSE names and ignores HUNCHEN3_SWANK — so
+    # an operator who exported either one (or an env file the child inherits)
+    # would otherwise have the trial image fight the live one for the port.
     # HUNCHEN3_LIMITS=off: nothing hostile is talking to this trial instance.
     env HUNCHEN3_PORT="${port}" \
         HUNCHEN3_SWANK=0 \
+        DEEPREED_SWANK_PORT= \
+        SWANK_PORT= \
         HUNCHEN3_LIMITS=off \
         HUNCHEN3_DRAIN_TIMEOUT=2 \
         "${TARGET_BIN}" >"${logfile}" 2>&1 &
