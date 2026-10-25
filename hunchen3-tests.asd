@@ -16,6 +16,7 @@
                              (:file "body-deadline-test")
                              (:file "h3-listener-test")
                              (:file "sni-test")
+                             (:file "tls-wire-test")
                              (:file "rate-test")
                              (:file "shutdown-test")
                              (:file "upgrade-test")

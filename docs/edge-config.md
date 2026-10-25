@@ -40,7 +40,7 @@ loaded at boot, reloadable on `SIGHUP` without dropping a connection.
 | `:static-cache-control` | a verbatim `Cache-Control` value on static replies; unset sends none — no long max-age is imposed on anyone by default |
 | `:h3-enabled` + `:h3-port` + `:h3-cert-file` + `:h3-key-file` | opt-in HTTP/3: a QUIC listener on the site's UDP port serving the same handlers, advertised with `Alt-Svc` over TLS; see [HTTP/3](#http3-opt-in-and-loud-about-it) |
 | `:ssl-certificate-file` + `:ssl-privatekey-file` (+ `:ssl-privatekey-password`) | a per-site certificate, chosen by SNI on the shared TLS port — one port, several certificates; see [SNI](#sni-several-certificates-one-port) |
-| `:hsts-max-age` (+ `:hsts-include-subdomains`, `:hsts-preload`) | `Strict-Transport-Security` on TLS replies, never on the ACME path; nil (the default) is off — and the wire half is still being proven, see [HSTS](#hsts-a-knob-staged--not-proven) |
+| `:hsts-max-age` (+ `:hsts-include-subdomains`, `:hsts-preload`) | `Strict-Transport-Security` on TLS replies, never on the ACME path; nil (the default) is off. Verified over real handshakes, see [HSTS](#hsts-verified-on-the-wire) |
 | `:https-only` | `t` answers any non-TLS request with one `301` to `https://<apex><uri>` (nginx's `listen 80; return 301 https://…`). The ACME challenge is exempt — it has to be reachable over plain HTTP |
 | `:security-headers` | alist of extra response headers, verbatim |
 
@@ -146,9 +146,11 @@ Honest list. Everything here is architectural, or belongs to another layer:
 - **Upstream proxying / load balancing**: there is nothing to proxy to.
   (todo.txt item 4: DECLINED, not deferred.)
 - **TLS policy upkeep, half.** HSTS and cipher/version knobs exist (see
-  [HSTS](#hsts-a-knob-staged--not-proven) above), but the wire half is
-  still being proven and OCSP stapling needs new CFFI plus a responder
-  loop. The defaults still need watching.
+  [HSTS](#hsts-verified-on-the-wire) above) and its header path is verified
+  over real handshakes, BUT the version floor is inert (see the same
+  section — the policy lands on a context the listener does not use), and
+  OCSP stapling needs new CFFI plus a responder loop. Do not rely on the
+  version knobs to keep old clients out.
 - **Static file serving, half.** Per-site serving with validators and ranges
   exists (see [static files](#static-files-no-file-server-in-front) above);
   there is still no `sendfile` (buffered streams forbid it) and no multipart
@@ -275,7 +277,7 @@ handshake and needs no such call). Verified on the wire with real
 compared against each fixture file, including case-insensitivity and the
 unknown-name-keeps-default cases.
 
-## HSTS: a knob, staged — not proven
+## HSTS: verified on the wire
 
 `:hsts-max-age` (with optional `:hsts-include-subdomains` and `:hsts-preload`)
 emits `Strict-Transport-Security`, per site because the preload list is
@@ -290,16 +292,31 @@ TLS, exactly where HSTS belongs) and is absent from the plain-http → https
 effect is a config error at load: preload requires `includeSubDomains` and a
 year-long max-age, or the submission is rejected by the list.
 
-The staging matters more than the knob, so it is stated plainly: the value
-construction and the default-OFF rule are unit-tested, but HSTS emission
-over a real TLS connection and the libssl version floor are **not verified
-on the wire** — the wire tests were removed after `s_client` never completed
-a handshake in that environment, rather than left failing or relaxed until
-green. Do not enable `:hsts-max-age` or a min-version on a production site
-until the wire pass (in progress now) lands. OCSP stapling, meanwhile, is
-honestly absent rather than deferred: cl+ssl exposes no OCSP API at all, and
-`src/tls-policy.lisp` records the shape of the work (new CFFI bindings plus
-a responder fetch-and-cache loop) instead of faking a staple.
+Two halves, one working and one not, and the difference matters more than
+the knob.
+
+**HSTS works, verified end to end.** A real TLS handshake and a real HTTP
+reply emit the header with the configured flags; the same site over
+plaintext emits none (the edge seam is proved to have run by a distinctive
+`Server` value, so an absent header means the gate held rather than that
+nothing happened); max-age nil emits none over TLS; and the ACME challenge
+path emits none even over TLS. `tests/tls-wire-test.lisp` pins all four.
+
+**The version floor does not take effect, and that is a defect, not a
+staging note.** `apply-tls-policy` sets the min/max protocol version on
+cl+ssl's *global* context, but `make-tls-server-stream` hands cl+ssl a
+certificate and key per stream, so libssl builds a per-stream context and
+never consults the global policy. Measured: with min-version 1.3 applied,
+a TLS 1.2 client still completes a handshake. The test suite pins that
+behaviour and says it must be flipped when the policy is attached to the
+context the acceptor actually uses. Until then `:tls-min-version` and
+`:tls-max-version` are decorative: **do not rely on them to keep old
+clients out.** HSTS itself is safe to enable.
+
+OCSP stapling is honestly absent rather than deferred: cl+ssl exposes no
+OCSP API at all, and `src/tls-policy.lisp` records the shape of the work
+(new CFFI bindings plus a responder fetch-and-cache loop) instead of faking
+a staple.
 
 ## Verifying it
 
@@ -327,6 +344,12 @@ what the *same* listener serves.
 ;; SNI: per-host certificate selection, real openssl handshakes
 (fiveam:run! :hunchen3-sni)           ; 16 checks
 ;; TLS policy: HSTS construction and gates, version constants
-;; (wire emission and version floor: a separate pass, in progress)
 (fiveam:run! :hunchen3-tls-policy)    ; 14 checks
+;; and the same policy over real handshakes: HSTS on the wire, plus the
+;; pinned defect that the version floor does not reach the listener
+(fiveam:run! :hunchen3-tls-wire)      ; 13 checks
+;; request bodies that stop making progress
+(fiveam:run! :hunchen3-body-deadline) ; 57 checks
+;; connection rate limiting (one token per connection, not per request)
+(fiveam:run! :hunchen3-rate-limit)    ; 61 checks
 ```

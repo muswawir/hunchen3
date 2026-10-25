@@ -1,0 +1,189 @@
+;;;; tls-wire-test.lisp — TLS policy on the wire (todo.txt item 5, part B).
+;;;;
+;;;; Two halves, and one of them is a finding rather than a feature:
+;;;;
+;;;;   HSTS works. The header is emitted over real TLS, per site, with the
+;;;;   flags the site asked for, and is absent over plaintext, absent when
+;;;;   the knob is off, and absent on the ACME challenge path — all checked
+;;;;   through a real TLS handshake and a real HTTP reply, not by calling
+;;;;   the decision functions directly.
+;;;;
+;;;;   The VERSION FLOOR does not take effect, and this file says so out
+;;;;   loud instead of testing something that merely looks like success.
+;;;;   APPLY-TLS-POLICY sets the min/max protocol version on cl+ssl's
+;;;;   GLOBAL context, but MAKE-TLS-SERVER-STREAM hands cl+ssl a certificate
+;;;;   and key per stream, so libssl builds a per-stream context and the
+;;;;   global policy is never consulted. Measured: with min-version 1.3
+;;;;   applied, a TLS 1.2 client still completes a handshake. Until the
+;;;;   policy is attached to the context the acceptor actually uses, the
+;;;;   :tls-min-version/:tls-max-version knobs are decorative and MUST NOT
+;;;;   be relied on to keep old clients out.
+
+(in-package #:hunchen3)
+
+(fiveam:def-suite :hunchen3-tls-wire
+    :description "TLS policy over real handshakes: HSTS verified, version floor inert.")
+
+(fiveam:in-suite :hunchen3-tls-wire)
+
+;;; ---- fixtures ---------------------------------------------------------
+
+(defparameter *tw-fixtures*
+  (merge-pathnames "tests/fixtures/" (asdf:system-source-directory :hunchen3)))
+
+(defun %tw-cert () (namestring (merge-pathnames "rot-a-cert.pem" *tw-fixtures*)))
+(defun %tw-key () (namestring (merge-pathnames "rot-a-key.pem" *tw-fixtures*)))
+
+(defun %tw-free-port ()
+  (let ((s (usocket:socket-listen "127.0.0.1" 0 :reuse-address t)))
+    (unwind-protect (usocket:get-local-port s)
+      (usocket:socket-close s))))
+
+(defun %tw-site (&key (max-age nil) include-subdomains preload)
+  "A site with a DISTINCTIVE Server header. The header is what proves the
+   edge seam ran in the worker thread: Hunchentoot sends its own Server
+   header, so merely finding one would pass even if EDGE-APPLY-REQUEST had
+   never been reached."
+  (make-edge-site :hostname "hsts.test"
+                  :server-header "edge-wire-test"
+                  :hsts-max-age max-age
+                  :hsts-include-subdomains include-subdomains
+                  :hsts-preload preload))
+
+(defmacro %tw-with-sites ((sites) &body body)
+  "*EDGE-SITES* is a DEFVAR read by the worker thread that serves the
+   request, and worker threads do not inherit the test thread's bindings.
+   Set it globally and restore it, or the seam would see NIL and every
+   HSTS assertion below would pass for the wrong reason."
+  `(let ((saved *edge-sites*))
+     (unwind-protect
+          (progn (setf *edge-sites* ,sites) ,@body)
+       (setf *edge-sites* saved))))
+
+(defclass tw-acceptor (h2-ssl-acceptor) ())
+(defclass tw-plain-acceptor (hunchentoot:easy-acceptor) ())
+
+(defmethod hunchentoot:acceptor-dispatch-request
+    ((acceptor tw-acceptor) request)
+  (multiple-value-bind (verdict body) (edge-apply-request request)
+    (if (eq verdict :served) body "hello")))
+
+(defmethod hunchentoot:acceptor-dispatch-request
+    ((acceptor tw-plain-acceptor) request)
+  (multiple-value-bind (verdict body) (edge-apply-request request)
+    (if (eq verdict :served) body "hello")))
+
+(defmacro %tw-with-acceptor ((var class &key (ssl t)) &body body)
+  "Start CLASS with the fixture certificate when SSL (the plain acceptor
+   takes no :ssl-* initargs)."
+  `(let ((,var (make-instance ',class :port (%tw-free-port)
+                              :address "127.0.0.1"
+                              ,@(when ssl
+                                  `(:ssl-certificate-file (%tw-cert)
+                                    :ssl-privatekey-file (%tw-key))))))
+     (hunchentoot:start ,var)
+     (unwind-protect (progn ,@body)
+       (hunchentoot:stop ,var))))
+
+;;; ---- request helpers --------------------------------------------------
+
+(defun %tw-headers (port &key (path "/") (scheme "https") (host "hsts.test"))
+  "Raw response headers from a real request. SCHEME \"https\" performs a
+   real TLS handshake against the fixture certificate."
+  (uiop:run-program
+   (list "sh" "-c"
+         (format nil "timeout 15 curl -sk -D - -o /dev/null -H 'Host: ~a' ~a://127.0.0.1:~d~a"
+                 host scheme port path))
+   :output :string :error-output nil :ignore-error-status t))
+
+(defun %tw-header (raw name)
+  "Case-insensitive header lookup; returns the trimmed value or NIL."
+  (let ((want (string-downcase name)))
+    (loop for line in (uiop:split-string raw :separator '(#\Return #\Newline))
+          for colon = (position #\: line)
+          when (and colon
+                    (string= want (string-downcase (string-trim '(#\Space) (subseq line 0 colon)))))
+            do (return (string-trim '(#\Space #\Tab) (subseq line (1+ colon)))))))
+
+;;; ---- HSTS on the wire -------------------------------------------------
+
+(fiveam:test hsts-is-sent-over-tls
+  "A site with :hsts-max-age set emits Strict-Transport-Security on a real
+   TLS reply, with includeSubDomains and preload when configured."
+  (%tw-with-sites ((list (%tw-site :max-age 31536000
+                                   :include-subdomains t
+                                   :preload t)))
+    (%tw-with-acceptor (acc tw-acceptor)
+      (let* ((port (hunchentoot:acceptor-port acc))
+             (raw (%tw-headers port))
+             (hsts (%tw-header raw "Strict-Transport-Security")))
+        ;; The seam really ran in the worker thread; otherwise the header
+        ;; assertions below would be testing nothing at all.
+        (fiveam:is (string= "edge-wire-test" (%tw-header raw "Server")))
+        (fiveam:is (stringp hsts) "HSTS present over TLS: ~a" raw)
+        (when hsts
+          (fiveam:is (search "max-age=31536000" hsts))
+          (fiveam:is (search "includeSubDomains" hsts))
+          (fiveam:is (search "preload" hsts)))))))
+
+(fiveam:test hsts-is-not-sent-over-plaintext
+  "The same site over plain HTTP: the seam runs (distinctive Server header
+   present) and no HSTS is sent, because a plaintext policy is a lie."
+  (%tw-with-sites ((list (%tw-site :max-age 31536000)))
+    (%tw-with-acceptor (acc tw-plain-acceptor :ssl nil)
+      (let* ((raw (%tw-headers (hunchentoot:acceptor-port acc) :scheme "http"))
+             (hsts (%tw-header raw "Strict-Transport-Security")))
+        (fiveam:is (string= "edge-wire-test" (%tw-header raw "Server")))
+        (fiveam:is (null hsts) "no HSTS over plaintext: ~a" raw)))))
+
+(fiveam:test hsts-is-off-by-default
+  "Max-age nil (the default) sends no header even over TLS."
+  (%tw-with-sites ((list (%tw-site)))
+    (%tw-with-acceptor (acc tw-acceptor)
+      (let ((raw (%tw-headers (hunchentoot:acceptor-port acc))))
+        (fiveam:is (string= "edge-wire-test" (%tw-header raw "Server")))
+        (fiveam:is (null (%tw-header raw "Strict-Transport-Security")))))))
+
+(fiveam:test hsts-is-not-sent-on-the-acme-path
+  "ACME answers must be exactly the challenge bytes: no edge policy mixed
+   into renewal plumbing, even over TLS."
+  (%tw-with-sites ((list (%tw-site :max-age 31536000)))
+    (%tw-with-acceptor (acc tw-acceptor)
+      (let ((raw (%tw-headers (hunchentoot:acceptor-port acc)
+                              :path "/.well-known/acme-challenge/sometoken")))
+        (fiveam:is (string= "edge-wire-test" (%tw-header raw "Server")))
+        (fiveam:is (null (%tw-header raw "Strict-Transport-Security"))
+                   "no HSTS on the challenge path: ~a" raw)))))
+
+;;; ---- version floor: the finding --------------------------------------
+
+(fiveam:test tls-version-floor-does-not-reach-the-listener
+  "KNOWN DEFECT, pinned rather than hidden.
+
+   APPLY-TLS-POLICY sets libssl's GLOBAL context; MAKE-TLS-SERVER-STREAM
+   passes certificate and key per stream, so the handshake uses a
+   per-stream context and ignores the global policy. Measured: TLS 1.2
+   still serves with min-version 1.3 applied.
+
+   When someone wires the policy to the context the acceptor actually
+   uses, THIS TEST MUST FLIP: the TLS 1.2 handshake should then fail."
+  (%tw-with-acceptor (acc tw-acceptor)
+    (let ((port (hunchentoot:acceptor-port acc)))
+      (fiveam:is (search "SSL-Session"
+                         (uiop:run-program
+                          (list "sh" "-c"
+                                (format nil "timeout 15 openssl s_client -connect 127.0.0.1:~d -tls1_2 </dev/null 2>/dev/null" port))
+                          :output :string :error-output nil :ignore-error-status t))
+                 "baseline: TLS 1.2 works before any policy")
+      (unwind-protect
+           (progn
+             (apply-tls-policy :min-version +tls-version-1.3+)
+             (fiveam:is (search "SSL-Session"
+                                (uiop:run-program
+                                 (list "sh" "-c"
+                                       (format nil "timeout 15 openssl s_client -connect 127.0.0.1:~d -tls1_2 </dev/null 2>/dev/null" port))
+                                 :output :string :error-output nil :ignore-error-status t))
+                        "DEFECT: TLS 1.2 still handshakes under a 1.3 floor"))
+        ;; A leaked floor on the global context would poison every later
+        ;; test in this image, so the reset is not optional.
+        (reset-tls-policy)))))
