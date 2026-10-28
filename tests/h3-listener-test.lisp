@@ -232,3 +232,63 @@
                                    head))))
                (ignore-errors (usocket:socket-close sock))))
         (hunchentoot:stop acc)))))
+
+;;; ---- live: the serve loop outlives an idle accept timeout --------------
+
+(defun %h3-free-tcp-port ()
+  "A currently-free TCP port on loopback, for acceptor instances that
+   are never started (no bind happens until HUNCHENTOOT:START)."
+  (let ((s (usocket:socket-listen "127.0.0.1" 0 :reuse-address t)))
+    (unwind-protect (usocket:get-local-port s)
+      (usocket:socket-close s))))
+
+(fiveam:test h3-serve-loop-survives-idle-accept-timeout
+  "QUIC-ACCEPT gives up after 5 s with no completed handshake; the serve
+   loop must treat that as 'keep waiting', not as death. After sleeping
+   past the deadline the serve thread is still alive, and a real client
+   handshake + H3 GET still succeeds. On the unfixed code the thread is
+   gone by second 6 and the GET has nobody to answer."
+  (%h3-reset
+    (let* ((port (%h3-free-udp-port))
+           (cert (%h3-fixture "rot-a-cert.pem"))
+           (site (%h3-site :enabled t :port port))
+           (acc (make-instance 'h3-test-acceptor
+                                :port (%h3-free-tcp-port)
+                                :address "127.0.0.1")))
+      (edge-h3-start :sites (list site) :acceptor acc :host "127.0.0.1")
+      (unwind-protect
+           (let ((thread (third (first *edge-h3-listeners*))))
+             (fiveam:is (bt:thread-alive-p thread) "serve thread starts")
+             ;; Longer than QUIC-ACCEPT's 5 s timeout, with zero clients.
+             (sleep 7)
+             (fiveam:is (bt:thread-alive-p thread)
+                        "serve thread still alive after the accept timeout")
+             (let ((conn (quic-connect "127.0.0.1" port
+                                       :server-cert-der (read-der-or-pem-file
+                                                         cert))))
+               (unwind-protect
+                    (multiple-value-bind (status headers body)
+                        (h3-quic-get conn "h3.test" "/")
+                      (declare (ignore headers))
+                      (fiveam:is (equal status "200")
+                                 "handshake + GET after the idle wait succeeds")
+                      (fiveam:is (plusp (length body))
+                                 "the handler's body arrives"))
+                 (ignore-errors (quic-close conn)))))
+        (edge-h3-stop)))))
+
+(fiveam:test h3-stop-ends-idle-serve-thread-promptly
+  "EDGE-H3-STOP still ends the serve thread promptly: close notifies the
+   condition variable, so the blocked accept wakes and sees the closed
+   flag instead of sleeping out its timeout."
+  (%h3-reset
+    (let* ((port (%h3-free-udp-port))
+           (site (%h3-site :enabled t :port port)))
+      (edge-h3-start :sites (list site) :acceptor nil :host "127.0.0.1")
+      (let ((thread (third (first *edge-h3-listeners*))))
+        (fiveam:is (= 1 (edge-h3-stop)) "stop closes the one listener")
+        (loop repeat 100
+              until (not (bt:thread-alive-p thread))
+              do (sleep 0.05))
+        (fiveam:is (not (bt:thread-alive-p thread))
+                   "serve thread exits promptly after stop")))))

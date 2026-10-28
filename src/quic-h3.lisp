@@ -46,22 +46,31 @@
 (defun serve-h3-quic (acceptor listener &key count)
   "Accept QUIC conns from LISTENER and serve H3 on each through
    ACCEPTOR's Hunchentoot pipeline. COUNT limits accepted conns
-   (nil = forever). Each conn gets a serving thread."
+   (nil = forever). Each conn gets a serving thread. An accept timeout
+   is not a conn: the loop waits again (QUIC-ACCEPT blocks on a condition
+   variable QUIC-LISTENER-CLOSE wakes, so retrying neither spins nor
+   delays teardown). A closed listener ends the loop quietly."
   (let ((n 0))
     (loop
       (when (and count (>= n count)) (return))
-      (let ((conn (quic-accept listener)))
-        (incf n)
-        (let ((tr (make-instance 'quic-h3-transport :conn conn)))
-          (bt:make-thread
-           (lambda ()
-             (h3-serve-transport
-              acceptor tr
-              :remote (quic-addr-list (quic-conn-peer-host conn)
-                                        (quic-conn-peer-port conn))
-              :local (quic-addr-list (quic-listener-host listener)
-                                       (quic-listener-port listener))))
-           :name "hunchen3/h3-quic"))))))
+      (handler-case
+          (let ((conn (quic-accept listener)))
+            (incf n)
+            (let ((tr (make-instance 'quic-h3-transport :conn conn)))
+              (bt:make-thread
+               (lambda ()
+                 (h3-serve-transport
+                  acceptor tr
+                  :remote (quic-addr-list (quic-conn-peer-host conn)
+                                            (quic-conn-peer-port conn))
+                  :local (quic-addr-list (quic-listener-host listener)
+                                           (quic-listener-port listener))))
+               :name "hunchen3/h3-quic")))
+        (quic-conn-error (e)
+          (cond ((quic-listener-closed listener)
+                 (return))
+                ((string= (quic-conn-detail e) "accept timed out"))
+                (t (error e))))))))
 
 (defun h3-quic-get (conn authority path &key (scheme "https"))
   "One-shot H3 GET over ready QUIC CONN. Returns (status headers body)."
