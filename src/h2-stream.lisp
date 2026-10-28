@@ -232,12 +232,16 @@
 (defun dispatch-h2-stream-streaming (conn stream-id headers body-pieces body-len)
   "Serve one h2 request through Hunchentoot, streaming the reply out.
 
-   Hunchentoot sees an ordinary character stream (latin-1 over the sink,
+   Hunchentoot sees an ordinary character stream (UTF-8 over the sink,
    exactly like the capture path), so the head it writes is the head it would
-   write over HTTP/1.1."
+   write over HTTP/1.1. UTF-8 because that is Hunchentoot's reply encoding:
+   characters written to the stream (FORMAT output, text after SEND-HEADERS)
+   encode as UTF-8, while octet writes (already-encoded bodies, chunked
+   framing) pass through unchanged."
   (let* ((acceptor (h2-conn-acceptor conn))
          (sink (make-instance 'h2-sink :conn conn :stream-id stream-id))
-         (out (flexi-streams:make-flexi-stream sink :external-format :latin-1)))
+         (out (flexi-streams:make-flexi-stream sink
+                                               :external-format +utf8-external-format+)))
     ;; *ACCEPTOR* must be bound while the request object is BUILT, not just
     ;; while it is processed: HUNCHENTOOT::ACCEPTOR-MAKE-REQUEST reads it, and an
     ;; unbound read here took the whole image down (measured, --disable-debugger).

@@ -18,6 +18,11 @@
 ;;;     and for a chunked-framed body fed in small slices.
 ;;;   * A multi-write reply actually produces MULTIPLE DATA frames (a single
 ;;;     DATA frame means the capture path is back).
+;;;   * Non-ASCII text (U+2019, U+00E9, CJK) arrives as exact UTF-8, both as
+;;;     a returned string body and as text FORMATted to the reply stream
+;;;     after SEND-HEADERS, over streaming and over the capture path
+;;;     (SERVE-HEADERS-VIA-H1): a latin-1 stream folded these to lone bytes
+;;;     or question marks (or errored and sent an empty body).
 (in-package #:hunchen3)
 
 (fiveam:def-suite :hunchen3-h3-stream
@@ -278,6 +283,112 @@
   (let ((v (make-ub8 64)))
     (dolist (p parts) (ub8-append v p))
     (ub8-finish v)))
+
+(defparameter *h3s-unicode-text*
+  (concatenate 'string "caf" (string (code-char #xE9)) " it"
+               (string (code-char #x2019)) "s done "
+               (string (code-char #x4E2D)) (string (code-char #x6587)))
+  "Non-ASCII body: U+00E9 (latin-1-encodable, so a latin-1 stream emits it
+   as one lone invalid byte), U+2019 and CJK (not latin-1-encodable at all).
+   Under the old :latin-1 stream even writing this text signalled an
+   encoding error; the reply went out with an empty body.")
+
+(defun %h3s-unicode-expected ()
+  "The wire bytes *H3S-UNICODE-TEXT* must arrive as: its UTF-8 encoding."
+  (flexi-streams:string-to-octets *h3s-unicode-text* :external-format :utf-8))
+
+(hunchentoot:define-easy-handler (h3s-unicode-return :uri "/h3s-unicode-return") ()
+  "Returns the non-ASCII text as a string body. Hunchentoot UTF-8-encodes
+   string bodies itself, so this shape survived even the latin-1 stream;
+   it pins that the fix keeps the working path working."
+  (setf (hunchentoot:content-type*) "text/plain; charset=utf-8")
+  *h3s-unicode-text*)
+
+(hunchentoot:define-easy-handler (h3s-unicode-direct :uri "/h3s-unicode-direct") ()
+  "FORMATs the non-ASCII text straight to the reply stream after
+   SEND-HEADERS — the character-write path the latin-1 stream corrupted.
+   Content-Length is set so Hunchentoot skips chunking and SEND-HEADERS
+   returns the reply stream itself; the FORMAT below then writes CHARACTERS
+   through it, and the stream's external format decides the bytes."
+  (setf (hunchentoot:content-type*) "text/plain; charset=utf-8")
+  (let ((octets (%h3s-unicode-expected)))
+    (setf (hunchentoot:header-out :content-length) (length octets))
+    (let ((s (hunchentoot:send-headers)))
+      (format s "~a" *h3s-unicode-text*)
+      (finish-output s)))
+  nil)
+
+(defun %h3s-get (acc path)
+  "One GET over a fresh pipe-transport. Returns (status headers body)."
+  (let ((tp (make-instance 'pipe-transport)))
+    (let ((server (bt:make-thread (lambda () (h3-serve-transport acc tp :count 1))
+                                  :name "hunchen3/h3s-test-get")))
+      (let ((sid (transport-open-stream tp)))
+        (transport-send tp sid
+                        (h3-encode-frame +h3-frame-headers+
+                                         (qpack-encode-block (%h3s-request-headers path)))
+                        :end t)
+        (let* ((frames (%h3s-read-timed tp sid))
+               (hblock (second (find +h3-frame-headers+ frames :key #'first)))
+               (decoded (qpack-decode-block (make-qpack-context)
+                                            (coerce hblock '(simple-array
+                                                             (unsigned-byte 8)
+                                                             (*)))))
+               (status (cdr (assoc ":status" decoded :test #'string=)))
+               (body (%h3s-data-payloads frames)))
+          (bt:join-thread server)
+          (values status decoded body))))))
+
+(fiveam:test h3-unicode-returned-string-is-utf8
+  "A returned non-ASCII string body arrives as its exact UTF-8 bytes."
+  (%with-h3s-acceptor
+   (lambda (acc)
+     (multiple-value-bind (status headers body) (%h3s-get acc "/h3s-unicode-return")
+       (declare (ignore headers))
+       (let ((expected (%h3s-unicode-expected)))
+         (fiveam:is (equal status "200"))
+         (fiveam:is (equalp body expected)
+                    "body is the UTF-8 encoding of the text")
+         (fiveam:is (null (find 63 body))
+                    "no 0x3F substitution byte anywhere")
+         (format t "~&h3-unicode-return len=~a~%" (length body)))))))
+
+(fiveam:test h3-unicode-direct-write-is-utf8
+  "Text FORMATted to the reply stream after SEND-HEADERS arrives as its
+   exact UTF-8 bytes. Under the old latin-1 stream this signalled an
+   encoding error inside the handler and the body went out empty."
+  (%with-h3s-acceptor
+   (lambda (acc)
+     (multiple-value-bind (status headers body) (%h3s-get acc "/h3s-unicode-direct")
+       (declare (ignore headers))
+       (let ((expected (%h3s-unicode-expected)))
+         (fiveam:is (equal status "200"))
+         (fiveam:is (equalp body expected)
+                    "body is the UTF-8 encoding of the text")
+         (fiveam:is (null (find 63 body))
+                    "no 0x3F substitution byte anywhere")
+         (format t "~&h3-unicode-direct len=~a~%" (length body)))))))
+
+(fiveam:test h3-capture-unicode-is-utf8
+  "The capture path (CAPTURE-H1-RESPONSE) encodes both shapes as UTF-8:
+   a returned string and text FORMATted after SEND-HEADERS with chunking
+   off. Same stream fix, whole-reply framing."
+  (%with-h3s-acceptor
+   (lambda (acc)
+     (dolist (path '("/h3s-unicode-return" "/h3s-unicode-direct"))
+       (let* ((raw (serve-headers-via-h1 acc nil '("127.0.0.1" 9999)
+                                         '("127.0.0.1" 443)
+                                         (%h3s-request-headers path)
+                                         (make-array 0 :element-type '(unsigned-byte 8))))
+              (sep (search #(13 10 13 10) raw))
+              (head (subseq raw 0 sep))
+              (body (subseq raw (+ sep 4)))
+              (expected (%h3s-unicode-expected)))
+         (multiple-value-bind (status alist) (parse-h1-head head)
+           (declare (ignore alist))
+           (fiveam:is (equal status "200") "~a: status" path)
+           (fiveam:is (equalp body expected) "~a: body is exact UTF-8" path)
+           (fiveam:is (null (find 63 body)) "~a: no 0x3F substitution" path)))))))
 
 (defun run-h3-stream-tests ()
   "Run the H3 streaming suite. Returns T when all tests pass."

@@ -330,7 +330,9 @@
 (defun capture-h1-response (acceptor socket remote local headers-in body)
   "Run one request through Hunchentoot's pipeline, capturing the raw
    HTTP/1.1 reply bytes. Used by the H3 response path and by H2 when a
-   whole reply is wanted up front.
+   whole reply is wanted up front. UTF-8 because that is Hunchentoot's reply
+   encoding: characters written to the stream encode as UTF-8, while octet
+   writes (already-encoded bodies) pass through unchanged.
 
    HEADERS-IN is the raw H2/H3 header list (string names, pseudo-headers
    included) — MAKE-H1-REQUEST is the only place that splits it."
@@ -342,7 +344,7 @@
             (make-instance (hunchentoot:acceptor-reply-class acceptor)))
           (hunchentoot::*hunchentoot-stream*
             (flexi-streams:make-flexi-stream capture
-                                             :external-format :latin-1)))
+                                             :external-format +utf8-external-format+)))
       (hunchentoot:process-request request))
     (flexi-streams:get-output-stream-sequence capture)))
 

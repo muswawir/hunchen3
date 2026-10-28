@@ -26,5 +26,6 @@
                              (:file "edge-apply-test")
                              (:file "static-test")
                              (:file "compress-test")
+                             (:file "h2-stream-test")
                              (:file "h3-stream-test")
                              (:file "tls-policy-test")))))
