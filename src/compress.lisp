@@ -91,20 +91,13 @@
 
 (defun body-octets (body)
   "BODY as an octet vector when it is one of the two shapes worth
-   compressing, else NIL. A string is encoded with what Hunchentoot would
-   have used for it: the reply's external format, latin-1 by default —
-   Deepreed already serves UTF-8 bytes through latin-1 flexi streams, and
-   re-encoding here would double-encode every non-ASCII character."
+   compressing, else NIL. A string body is real text: Hunchentoot encodes
+   string bodies with the reply external format (UTF-8) at send time, so
+   gzip compresses those same UTF-8 bytes."
   (etypecase body
     ((vector (unsigned-byte 8)) body)
     (string
-     (let ((out (make-array (length body) :element-type '(unsigned-byte 8))))
-       (loop for ch across body
-             for i from 0
-             do (setf (aref out i)
-                      (let ((code (char-code ch)))
-                        (if (< code 256) code (char-code #\?)))))
-       out))
+     (flexi-streams:string-to-octets body :external-format :utf-8))
     (t nil)))
 
 (defun maybe-gzip (request body)

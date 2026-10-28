@@ -26,6 +26,17 @@
 
 (defparameter *compress-small* "small")
 
+(defparameter *compress-unicode-payload*
+  (let ((unit (concatenate 'string
+                           "caf" (string (code-char #xE9))
+                           " it" (string (code-char #x2019))
+                           "s done " (string (code-char #x2014))
+                           " naive" (string #\Newline))))
+    (with-output-to-string (s)
+      (loop repeat 60 do (write-string unit s))))
+  "Over 1024 bytes of JSON-shaped text with non-ASCII characters
+   (U+2019, U+00E9, em dash) so a latin-1 fold would corrupt it.")
+
 (hunchentoot:define-easy-handler (compress-big :uri "/big") ()
   (setf (hunchentoot:content-type*) "text/html; charset=utf-8")
   *compress-payload*)
@@ -33,6 +44,10 @@
 (hunchentoot:define-easy-handler (compress-tiny :uri "/tiny") ()
   (setf (hunchentoot:content-type*) "text/html; charset=utf-8")
   *compress-small*)
+
+(hunchentoot:define-easy-handler (compress-unicode :uri "/unicode") ()
+  (setf (hunchentoot:content-type*) "application/json; charset=utf-8")
+  *compress-unicode-payload*)
 
 (hunchentoot:define-easy-handler (compress-stream :uri "/stream") ()
   ;; A handler that writes its own output and returns NIL — the shape every
@@ -142,6 +157,15 @@
 
 ;;; ---- on the wire -----------------------------------------------------
 
+(fiveam:test compress-body-octets-encodes-string-as-utf-8
+  "A string body compresses as its UTF-8 bytes: a latin-1 fold would turn
+   U+2019 into \"?\" and leave U+00E9 as a lone invalid byte."
+  (let ((s (concatenate 'string "a" (string (code-char #x2019))
+                         (string (code-char #xE9))
+                         (string (code-char #x2014)))))
+    (fiveam:is (equalp (body-octets s)
+                        (flexi-streams:string-to-octets s :external-format :utf-8)))))
+
 (fiveam:test compress-serves-gzip-when-asked
   "The body comes back compressed AND identical after inflating."
   (%with-acceptor (acc)
@@ -152,6 +176,19 @@
       (fiveam:is (equalp (chipz:decompress nil 'chipz:gzip body)
                          (flexi-streams:string-to-octets
                           *compress-payload* :external-format :utf-8))))))
+
+(fiveam:test compress-unicode-survives-gzip
+  "Non-ASCII text comes back byte-identical after inflating: the octets
+   gzip compresses are the UTF-8 encoding of the string."
+  (fiveam:is (> (length (flexi-streams:string-to-octets
+                          *compress-unicode-payload* :external-format :utf-8))
+                 *gzip-min-bytes*))
+  (%with-acceptor (acc)
+    (multiple-value-bind (head body) (%c-exchange (%c-req "/unicode"))
+      (fiveam:is (string= "gzip" (%c-header head "Content-Encoding")))
+      (fiveam:is (equalp (chipz:decompress nil 'chipz:gzip body)
+                         (flexi-streams:string-to-octets
+                          *compress-unicode-payload* :external-format :utf-8))))))
 
 (fiveam:test compress-plain-when-not-asked
   (%with-acceptor (acc)
