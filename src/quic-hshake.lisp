@@ -178,11 +178,80 @@
                              :port (quic-conn-peer-port conn))
         t))))
 
+(defun quic-handshake-done-p (conn)
+  "T when the TLS handshake confirmed 1-RTT (server verified CFIN or
+   client saw HANDSHAKE_DONE). After this, Initial/Handshake flights are
+   complete: PTO must not rewind them, or every 1-RTT flush stays
+   coalesced with a padded Initial into a fragmented datagram."
+  (let ((tls (quic-conn-tls conn)))
+    (and tls (tls-session-done tls))))
+
+(defun quic-note-peer-tp (conn)
+  "Refresh MAX-ACK-DELAY from the peer transport parameters, if known.
+   The peer's MAX_ACK_DELAY (milliseconds) feeds PTO per RFC 9002 §6.2.1.
+   Caller must hold the conn lock."
+  (let ((tls (quic-conn-tls conn)))
+    (when (and tls (tls-session-peer-tp tls))
+      (let ((v (tls-tp-integer (tls-session-peer-tp tls)
+                               +tp-max-ack-delay+ nil)))
+        (when (and v (plusp v))
+          ;; TP value is milliseconds; clamp absurd values (peer bug or
+          ;; hostile peer must not push PTO to minutes).
+          (setf (quic-conn-max-ack-delay conn)
+                (min 0.25 (/ v 1000.0))))))))
+
+(defun quic-pto-duration (conn)
+  "Current PTO duration in seconds (RFC 9002 §6.2.1): smoothed RTT plus
+   four times the variation plus the peer's max_ack_delay, backed off
+   per-connection. Caller must hold the conn lock."
+  (* (+ (quic-conn-smoothed-rtt conn)
+        (max (* 4 (quic-conn-rttvar conn)) +quic-pto-granularity+)
+        (quic-conn-max-ack-delay conn))
+     (expt 2 (min 4 (quic-conn-pto-count conn)))))
+
+(defun quic-update-rtt (conn sent-time)
+  "Fold one RTT sample (NOW - SENT-TIME) into smoothed/variance per
+   RFC 9002 §5.3. The peer always sends ack_delay 0 today, so no
+   subtraction; the update still clamps spikes via the variance term.
+   Caller must hold the conn lock."
+  (let* ((now (quic-now))
+         (sample (max 0.001 (- now sent-time))))
+    (if (null (quic-conn-min-rtt conn))
+        (setf (quic-conn-smoothed-rtt conn) sample
+              (quic-conn-rttvar conn) (/ sample 2)
+              (quic-conn-min-rtt conn) sample)
+        (progn
+          (setf (quic-conn-min-rtt conn)
+                (min (quic-conn-min-rtt conn) sample))
+          (let ((delta (abs (- (quic-conn-smoothed-rtt conn) sample))))
+            (setf (quic-conn-rttvar conn)
+                  (+ (* 0.75 (quic-conn-rttvar conn)) (* 0.25 delta)))
+            (setf (quic-conn-smoothed-rtt conn)
+                  (+ (* 0.875 (quic-conn-smoothed-rtt conn))
+                     (* 0.125 sample))))))))
+
+(defun quic-discard-handshake-flight (conn)
+  "Drop Initial/Handshake retransmit state once the handshake confirmed.
+   At confirmation both sides already hold every handshake byte (the TLS
+   pump consumed them); any unsent tail is a duplicate of received data.
+   Keeping inflight would rewind on every PTO and keep coalescing padded
+   Initials with 1-RTT data into fragmented datagrams. ACKs for peer
+   retransmits are still sent (ACK-NEEDED still works); only our resends
+   stop. Caller must hold the conn lock."
+  (dolist (sid '(0 1))
+    (let ((space (quic-space conn sid)))
+      (setf (qspace-inflight space) nil)
+      ;; Mark every handshake byte as sent so COMPOSE has no crypto left;
+      ;; the acked prefix stays for accounting, but nothing rewinds to it.
+      (setf (qspace-crypto-sent space)
+            (max (qspace-crypto-sent space)
+                 (length (qspace-crypto-out space)))))))
+
 (defun quic-arm-pto (conn)
   "Caller must hold the conn lock."
   (unless (quic-conn-pto-deadline conn)
     (setf (quic-conn-pto-deadline conn)
-          (+ (quic-now) (quic-conn-pto-base conn)))))
+          (+ (quic-now) (quic-pto-duration conn)))))
 
 (defun quic-check-pto (conn)
   "Fire PTO: rewind unacked crypto/stream bytes, resend. Call with lock."
@@ -190,10 +259,16 @@
     (when (and (quic-conn-pto-deadline conn)
                (>= now (quic-conn-pto-deadline conn))
                (not (quic-conn-closed conn)))
-      (let ((any nil))
+      (let ((any nil)
+            (done (quic-handshake-done-p conn)))
         (dolist (sid '(0 1 2))
+          ;; After the handshake confirmed, Initial/Handshake are done:
+          ;; never rewind or resend them, or 1-RTT stays fragmented.
+          (when (and done (< sid 2))
+            (setf (qspace-inflight (quic-space conn sid)) nil))
           (let ((space (quic-space conn sid)))
-            (when (qspace-inflight space)
+            (when (and (qspace-inflight space)
+                       (not (and done (< sid 2))))
               (setf any t)
               ;; A lost HANDSHAKE_DONE must be re-emitted: re-arm it.
               (dolist (e (qspace-inflight space))
@@ -202,7 +277,6 @@
               (setf (qspace-crypto-sent space)
                     (qspace-crypto-acked-prefix space))
               (setf (qspace-inflight space) nil)
-              (incf (qspace-pto-count space))
               (when (= sid 2)
                 (maphash (lambda (id s)
                            (declare (ignore id))
@@ -211,10 +285,9 @@
                                    (qstream-send-acked s))))
                          (quic-conn-streams conn))))))
         (when any
+          (incf (quic-conn-pto-count conn))
           (setf (quic-conn-pto-deadline conn)
-                (+ now (* (quic-conn-pto-base conn)
-                          (expt 2 (min 4 (qspace-pto-count
-                                          (quic-conn-initial conn)))))))
+                (+ now (quic-pto-duration conn)))
           (quic-flush conn))))))
 
 (defun quic-stream-note-ack (conn spec)
@@ -234,16 +307,23 @@
             (setf (qstream-send-fin-acked s) t)))))))
 
 (defun quic-on-ack (conn space-id ranges)
+  "Process an ACK for SPACE-ID. Updates RTT from the largest newly acked
+   packet (RFC 9002 §5.3), clears acked inflight, and resets the PTO
+   backoff: an ACK is forward progress, so the deadline re-arms from the
+   current PTO duration while anything is still in flight and clears when
+   fully drained. Caller must hold the conn lock."
   (let ((space (quic-space conn space-id))
         (acked nil))
     (dolist (r ranges)
       (loop for pn from (cdr r) to (car r) do (push pn acked)))
-    (let ((still nil))
+    (let ((still nil)
+          (newly-acked-times nil))
       (dolist (e (qspace-inflight space))
         (destructuring-bind (pn time eliciting crypto-range stream-ranges hs-done-p) e
-          (declare (ignore time eliciting))
+          (declare (ignore eliciting))
           (if (member pn acked)
               (progn
+                (push time newly-acked-times)
                 (when crypto-range
                   (setf (qspace-crypto-acked-ranges space)
                         (intervals-add (qspace-crypto-acked-ranges space)
@@ -258,17 +338,23 @@
                 (when hs-done-p
                   (setf (quic-conn-hs-done-pending conn) nil)))
               (push e still))))
-      (setf (qspace-inflight space) (nreverse still)))
-    (setf (qspace-pto-count space) 0)
-    ;; An ACK is forward progress: re-arm the deadline while anything
-    ;; is still in flight (RFC 9000 §6.2.1: PTO fires only on silence),
-    ;; clear it when fully drained. Without this the stale deadline
-    ;; refires every tick and the stack resend-storms forever.
+      (setf (qspace-inflight space) (nreverse still))
+      ;; RTT sample from the largest newly acked: its send time is the most
+      ;; recent, so NOW - TIME is the current path RTT (ack_delay is 0).
+      (when newly-acked-times
+        ;; The inflight list is in send order; the first newly acked entry
+        ;; processed is not necessarily the largest, so take the minimum
+        ;; send-time delta: the largest PN was sent last (highest time).
+        ;; Times increase with PN, so the smallest (NOW - TIME) is the
+        ;; largest PN. Use the most recent send time.
+        (quic-update-rtt conn (apply #'max newly-acked-times))))
+    ;; Any newly acked packet is forward progress: reset the backoff.
+    (setf (quic-conn-pto-count conn) 0)
     (if (or (qspace-inflight (quic-conn-initial conn))
-             (qspace-inflight (quic-conn-handshake conn))
-             (qspace-inflight (quic-conn-app conn)))
+            (qspace-inflight (quic-conn-handshake conn))
+            (qspace-inflight (quic-conn-app conn)))
         (setf (quic-conn-pto-deadline conn)
-              (+ (quic-now) (quic-conn-pto-base conn)))
+              (+ (quic-now) (quic-pto-duration conn)))
         (setf (quic-conn-pto-deadline conn) nil))))
 
 ;;; ---- receiving: datagram -> packets -> frames ----
@@ -556,6 +642,7 @@
                 (tls-client-hello-key-share ch)
                 (tls-session-peer-tp tls)
                 (tls-tp-decode (tls-client-hello-quic-tp ch)))
+          (quic-note-peer-tp conn)
           (qspace-crypto-queue (quic-conn-initial conn) sh)
           (let* ((ee (tls-build-encrypted-extensions
                       (tls-tp-encode
@@ -608,6 +695,7 @@
           (quic-install-keys conn 2 s-ap c-ap)
           (setf (tls-session-state tls) :ready
                 (tls-session-done tls) t)
+          (quic-discard-handshake-flight conn)
           (setf (quic-conn-hs-done-pending conn) t)
           (bt:condition-notify (quic-conn-h3-ready-cv conn))
           t)))))
@@ -665,6 +753,7 @@
            (setf (tls-session-ee-bytes tls) (quic-tls-raw-msg space mlen)
                  (tls-session-peer-tp tls) (tls-tp-decode tp)
                  (tls-session-state tls) :wait-cert)
+           (quic-note-peer-tp conn)
            t))
         (:wait-cert
          (unless (= mtype +tls-msg-certificate+)
@@ -745,6 +834,7 @@
     (when (and tls (not (tls-session-done tls)))
       (setf (tls-session-state tls) :ready
             (tls-session-done tls) t)
+      (quic-discard-handshake-flight conn)
       (bt:condition-notify (quic-conn-h3-ready-cv conn)))))
 
 (defun quic-drive-tls-progress (conn)

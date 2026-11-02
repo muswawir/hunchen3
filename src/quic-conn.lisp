@@ -8,9 +8,10 @@
 ;;;  - No Retry, no 0-RTT, no Version Negotiation, no migration, no
 ;;;    key update (key phase 0 only), no ECN, no congestion control
 ;;;    (loopback/lab use), no NEW_TOKEN.
-;;;  - PTO-based retransmission only (simplified RFC 9002 §6.2: single
-;;;    200 ms timer, doubling, per connection across spaces). Enough
-;;;    for loss-free links; NOT production loss recovery.
+;;;  - PTO-based retransmission only (RFC 9002 §6.2: RTT-measured PTO
+;;;    with per-connection exponential backoff; no packet-threshold
+;;;    fast retransmit, no congestion control). Recovers loss on
+;;;    high-latency paths within a small multiple of RTT.
 ;;;  - Flow control: generous fixed limits advertised; enforcement
 ;;;    against our own peer is unnecessary (documented, not skipped
 ;;;    silently: see quic-tp-our-defaults).
@@ -187,6 +188,23 @@
                                      (subseq datagram (+ pn-off +qpn-length+)))
                           pn nil nil dcid nil))))))))))
 
+;;; ---- RTT estimation (RFC 9002 §5) and PTO (RFC 9002 §6.2) ----
+;;;
+;;; The old code armed a fixed 200 ms PTO with no RTT measurement. On a
+;;; 500 ms-RTT path every packet spuriously PTO-fired (RTT > PTO), kept
+;;; Initial/Handshake inflight alive forever, coalesced every 1-RTT flush
+;;; with a padded Initial into a fragmented >2400-byte datagram, and backed
+;;; the timer off to 3.2 s via the Initial-only counter. The fix measures
+;;; smoothed_rtt/rttvar per RFC 9002 §5.3 and arms
+;;; PTO = smoothed + max(4*rttvar, 1ms) + max_ack_delay (RFC 9002 §6.2.1),
+;;; backed off per-connection. Initial PTO is 1 s so the first flights
+;;; never fire spuriously on a high-latency path.
+
+(defconstant +quic-initial-rtt+ 0.333)
+(defconstant +quic-initial-rttvar+ 0.166)
+(defconstant +quic-pto-granularity+ 0.001)
+(defconstant +quic-default-max-ack-delay+ 0.025)
+
 ;;; ---- spaces ----
 
 (defstruct qspace
@@ -329,7 +347,9 @@
   (next-local-bidi 0) ; client: 0,4,8... server: 1,5,9...
   (next-local-uni 2)  ; client: 2,6... server: 3,7...
   (h3-ready nil) (h3-ready-cv)
-  (pto-base 0.2) (pto-deadline nil)
+  (smoothed-rtt +quic-initial-rtt+) (rttvar +quic-initial-rttvar+)
+  (min-rtt nil) (pto-count 0) (max-ack-delay +quic-default-max-ack-delay+)
+  (pto-deadline nil)
   (h3-handler nil)) ; set by H3 layer: (conn stream-id) on peer bidi
 
 (defstruct tls-session

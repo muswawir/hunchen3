@@ -5,7 +5,8 @@
   :license "MIT"
   :depends-on (#:hunchen3 #:fiveam #:bordeaux-threads #:chipz)
   :components ((:module "tests"
-                :components ((:file "quic-routing-test")
+                :components ((:file "quic-pto-test")
+                             (:file "quic-routing-test")
                              (:file "chunked-test")
                              (:file "edge-test")
                              (:file "ws-test")
