@@ -874,6 +874,9 @@
                    (tls-session-state tls) :wait-done)
              (quic-install-keys conn 2 c-ap s-ap)
              (qspace-crypto-queue (quic-conn-handshake conn) cfin)
+             ;; 1-RTT keys exist now; wake QUIC-CONNECT so it can
+             ;; return without waiting for HANDSHAKE_DONE (one RTT).
+             (bt:condition-notify (quic-conn-h3-ready-cv conn))
              t)))))))
 
 (defun quic-client-confirm (conn)
@@ -928,7 +931,14 @@
 ;;; ---- stream send/recv API (caller need not hold the conn lock) ----
 
 (defun quic-require-ready (conn)
-  (unless (and (quic-conn-tls conn) (tls-session-done (quic-conn-tls conn)))
+  ;; A client in :WAIT-DONE has verified the server Finished, sent its
+  ;; own, and installed 1-RTT keys: sending application data then is
+  ;; ordinary QUIC (HANDSHAKE_DONE confirms, it does not enable).
+  (unless (and (quic-conn-tls conn)
+               (or (tls-session-done (quic-conn-tls conn))
+                   (and (eq (quic-conn-role conn) :client)
+                        (eq (tls-session-state (quic-conn-tls conn))
+                            :wait-done))))
     (error 'quic-conn-error :detail "connection not ready"))
   (when (quic-conn-closed conn)
     (error 'quic-conn-error :detail "connection closed")))
@@ -1240,7 +1250,8 @@
     (let ((deadline (+ (quic-now) timeout)))
       (bt:with-lock-held ((quic-conn-lock conn))
         (loop
-          (when (tls-session-done (quic-conn-tls conn))
+          (when (or (tls-session-done (quic-conn-tls conn))
+                    (eq (tls-session-state (quic-conn-tls conn)) :wait-done))
             (return conn))
           (when (quic-conn-closed conn)
             (error 'quic-conn-error :detail "handshake failed (closed)"))
