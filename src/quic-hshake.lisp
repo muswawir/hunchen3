@@ -71,7 +71,7 @@
                                    (qstream-send-sent s))))
                      (when (plusp avail)
                        (let* ((off (qstream-send-sent s))
-                              (n (min avail 1000))
+                              (n (min avail 1300))
                               (chunk (subseq (qstream-send-buf s) off (+ off n)))
                               (fin-p (and (qstream-send-fin s)
                                           (= (+ off n)
@@ -125,7 +125,8 @@
                                                pn payload key iv hp))))
           (unless packet (return-from quic-build-space-packet nil))
           (incf (qspace-send-pn space))
-          (setf (qspace-ack-needed space) nil)
+          (setf (qspace-ack-needed space) nil
+                (qspace-ack-pending space) 0)
           (when (and (= space-id 2) (quic-conn-hs-done-pending conn) hs-done-p)
             (setf (quic-conn-hs-done-pending conn) nil))
           (when (or crypto-range stream-ranges hs-done-p)
@@ -158,7 +159,7 @@
                            :port (quic-conn-peer-port conn))
       t)))
 
-(defconstant +quic-max-datagram+ 1200
+(defconstant +quic-max-datagram+ 1400
   "Largest UDP datagram we emit. Coalescing every pending packet into
    one datagram produced ~2400-byte handshake flights, which IP-fragment
    at the usual 1500 MTU: lose one fragment and the whole flight waits
@@ -179,7 +180,7 @@
    cap bounds how long one flush can hold the conn lock; ACKs clock
    the rest in, exactly as before."
   (let ((sent nil))
-    (loop repeat 64 do
+    (loop repeat 512 do
       (let ((parts nil))
         (dolist (sid '(0 1 2))
           (let ((pkt (quic-build-space-packet conn sid
@@ -282,8 +283,15 @@
           (+ (quic-now) (quic-pto-duration conn)))))
 
 (defun quic-check-pto (conn)
-  "Fire PTO: rewind unacked crypto/stream bytes, resend. Call with lock."
+  "Fire PTO: rewind unacked crypto/stream bytes, resend. Call with lock.
+   Also flushes a decimated ACK that has not reached its threshold:
+   the ticker calls this every 50 ms, so a trailing ACK waits at most
+   one tick (well inside the advertised max_ack_delay)."
   (let ((now (quic-now)))
+    (when (plusp (qspace-ack-pending (quic-conn-app conn)))
+      (setf (qspace-ack-pending (quic-conn-app conn)) 0
+            (qspace-ack-needed (quic-conn-app conn)) t)
+      (quic-flush conn))
     (when (and (quic-conn-pto-deadline conn)
                (>= now (quic-conn-pto-deadline conn))
                (not (quic-conn-closed conn)))
@@ -510,7 +518,17 @@
                         (not (member (getf f :type)
                                      '(:ack :padding :close))))
                       frames)
-            (setf (qspace-ack-needed space) t))
+            ;; ACK decimation in the app space: one ACK per datagram
+            ;; doubles packet count on bulk transfers and churns the
+            ;; peer's ack path. ACK every 8th ack-eliciting packet;
+            ;; the 50 ms ticker flushes any trailing ACK (see
+            ;; QUIC-CHECK-PTO). Handshake spaces still ACK at once:
+            ;; delaying those costs handshake round trips.
+            (if (= space-id 2)
+                (when (>= (incf (qspace-ack-pending space)) 8)
+                  (setf (qspace-ack-pending space) 0
+                        (qspace-ack-needed space) t))
+                (setf (qspace-ack-needed space) t)))
           (dolist (f frames)
             (quic-on-frame conn space-id space pn f)))
       (quic-frame-error (e)

@@ -218,6 +218,7 @@
   (recv-seen (make-hash-table))
   (recv-ranges nil) ; sorted (lo . hi) intervals of received packet numbers
   (ack-needed nil)
+  (ack-pending 0) ; ack-eliciting app packets received since the last ACK
   ;; crypto byte-stream state
   (crypto-in (make-array 0 :element-type '(unsigned-byte 8)
                          :adjustable t :fill-pointer 0))
