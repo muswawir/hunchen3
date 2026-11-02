@@ -318,15 +318,24 @@
       (finish-output s)))
   nil)
 
-(defun %h3s-get (acc path)
-  "One GET over a fresh pipe-transport. Returns (status headers body)."
+(hunchentoot:define-easy-handler (h3s-cookie-echo :uri "/h3s-cookie-echo") ()
+  "Echo what Hunchentoot sees for Cookie: the raw combined field and the
+   parsed auth-style cookie. Split Cookie fields must arrive combined."
+  (setf (hunchentoot:content-type*) "text/plain")
+  (format nil "~a|~a"
+          (or (hunchentoot:header-in* :cookie) "-")
+          (or (hunchentoot:cookie-in "b") "-")))
+
+(defun %h3s-get-headers (acc headers)
+  "One request with explicit HEADERS over a fresh pipe-transport.
+   Returns (status headers body)."
   (let ((tp (make-instance 'pipe-transport)))
     (let ((server (bt:make-thread (lambda () (h3-serve-transport acc tp :count 1))
                                   :name "hunchen3/h3s-test-get")))
       (let ((sid (transport-open-stream tp)))
         (transport-send tp sid
                         (h3-encode-frame +h3-frame-headers+
-                                         (qpack-encode-block (%h3s-request-headers path)))
+                                         (qpack-encode-block headers))
                         :end t)
         (let* ((frames (%h3s-read-timed tp sid))
                (hblock (second (find +h3-frame-headers+ frames :key #'first)))
@@ -368,6 +377,25 @@
          (fiveam:is (null (find 63 body))
                     "no 0x3F substitution byte anywhere")
          (format t "~&h3-unicode-direct len=~a~%" (length body)))))))
+
+(defun %h3s-get (acc path)
+  "One GET over a fresh pipe-transport. Returns (status headers body)."
+  (%h3s-get-headers acc (%h3s-request-headers path)))
+
+(fiveam:test h3-split-cookie-fields-are-combined
+  "Split Cookie fields arrive as one \"; \"-joined field, auth cookie last."
+  (%with-h3s-acceptor
+   (lambda (acc)
+     (let ((headers (append (%h3s-request-headers "/h3s-cookie-echo")
+                            '(("cookie" . "a=1") ("cookie" . "b=2")))))
+       (multiple-value-bind (status resp-headers body)
+           (%h3s-get-headers acc headers)
+         (declare (ignore resp-headers))
+         (fiveam:is (equal status "200"))
+         (fiveam:is (equal (flexi-streams:octets-to-string body :external-format :utf-8)
+                           "a=1; b=2|2")
+                    "handler sees the combined field and finds cookie b: ~a"
+                    (flexi-streams:octets-to-string body :external-format :utf-8)))))))
 
 (fiveam:test h3-capture-unicode-is-utf8
   "The capture path (CAPTURE-H1-RESPONSE) encodes both shapes as UTF-8:

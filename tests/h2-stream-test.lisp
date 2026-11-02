@@ -58,16 +58,25 @@
   `((":method" . "GET") (":path" . ,path)
     (":scheme" . "http") (":authority" . "example.com")))
 
-(defun %h2s-serve-one (acc path)
-  "Drive one request through DISPATCH-H2-STREAM-STREAMING with an
-   in-memory connection stream; read the frames back the way a peer
-   would. Returns (status headers body)."
+(hunchentoot:define-easy-handler (h2s-cookie-echo :uri "/h2s-cookie-echo") ()
+  "Echo what Hunchentoot sees for Cookie: the raw combined field and the
+   parsed auth-style cookie. Split Cookie fields must arrive combined."
+  (setf (hunchentoot:content-type*) "text/plain")
+  (format nil "~a|~a"
+          (or (hunchentoot:header-in* :cookie) "-")
+          (or (hunchentoot:cookie-in "b") "-")))
+
+(defun %h2s-serve-headers (acc headers)
+  "Drive one request with explicit HEADERS through
+   DISPATCH-H2-STREAM-STREAMING with an in-memory connection stream;
+   read the frames back the way a peer would. Returns (status headers
+   body)."
   (let ((out (flexi-streams:make-in-memory-output-stream
               :element-type '(unsigned-byte 8))))
     (let ((conn (make-h2-conn :acceptor acc :socket nil :stream out
                               :remote '("127.0.0.1" 9999)
                               :local '("127.0.0.1" 443))))
-      (dispatch-h2-stream-streaming conn 1 (%h2s-request-headers path) nil 0)
+      (dispatch-h2-stream-streaming conn 1 headers nil 0)
       (let* ((bytes (flexi-streams:get-output-stream-sequence out))
              (in (flexi-streams:make-in-memory-input-stream bytes))
              (dctx (make-hpack-context))
@@ -93,6 +102,12 @@
              (ub8-append body (frame-payload f)))
             (otherwise nil)))
         (values status headers (ub8-finish body))))))
+
+(defun %h2s-serve-one (acc path)
+  "Drive one request through DISPATCH-H2-STREAM-STREAMING with an
+   in-memory connection stream; read the frames back the way a peer
+   would. Returns (status headers body)."
+  (%h2s-serve-headers acc (%h2s-request-headers path)))
 
 (defmacro %with-h2s-acceptor ((acc) &body body)
   "Easy acceptor on an OS-assigned port; nothing listens on it during
@@ -132,6 +147,30 @@
         (fiveam:is (null (find 63 body))
                    "no 0x3F substitution byte anywhere")
         (format t "~&h2-unicode-direct len=~a~%" (length body))))))
+
+(fiveam:test h2-merge-split-cookies-keeps-order
+  "Only :COOKIE merges, into one entry where the first one was."
+  (fiveam:is (equal (merge-split-cookies '((:x . "1")))
+                    '((:x . "1"))))
+  (fiveam:is (equal (merge-split-cookies '((:x . "1") (:cookie . "a=1")))
+                    '((:x . "1") (:cookie . "a=1"))))
+  (fiveam:is (equal (merge-split-cookies '((:x . "1") (:cookie . "a=1")
+                                            (:other . "z") (:cookie . "b=2")))
+                    '((:x . "1") (:cookie . "a=1; b=2") (:other . "z")))))
+
+(fiveam:test h2-split-cookie-fields-are-combined
+  "Split Cookie fields arrive as one \"; \"-joined field, auth cookie last."
+  (%with-h2s-acceptor (acc)
+    (let ((headers (append (%h2s-request-headers "/h2s-cookie-echo")
+                           '(("cookie" . "a=1") ("cookie" . "b=2")))))
+      (multiple-value-bind (status resp-headers body)
+          (%h2s-serve-headers acc headers)
+        (declare (ignore resp-headers))
+        (fiveam:is (equal status "200"))
+        (fiveam:is (equal (flexi-streams:octets-to-string body :external-format :utf-8)
+                          "a=1; b=2|2")
+                   "handler sees the combined field and finds cookie b: ~a"
+                   (flexi-streams:octets-to-string body :external-format :utf-8))))))
 
 (defun run-h2-stream-tests ()
   "Run the H2 streaming suite. Returns T when all tests pass."

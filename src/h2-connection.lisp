@@ -308,6 +308,32 @@
                      out)
         (finish-output out)))))
 
+(defun merge-split-cookies (regular)
+  "Combine duplicate :COOKIE entries into one, preserving order.
+
+   HTTP/2 and HTTP/3 may carry Cookie as multiple header fields (RFC 9113
+   section 8.2.2); recipients MUST combine them with \"; \" into a single
+   field. Hunchentoot's lookup keeps only the first entry, so without this
+   the auth cookie (which Chrome sends last) is lost. Only :COOKIE gets
+   this treatment: it is the only request header with this combining rule."
+  (let ((values nil)
+        (count 0))
+    (dolist (pair regular)
+      (when (eq (car pair) :cookie)
+        (push (cdr pair) values)
+        (incf count)))
+    (if (<= count 1)
+        regular
+        (let ((combined (format nil "~{~a~^; ~}" (nreverse values)))
+              (done nil)
+              (out nil))
+          (dolist (pair regular (nreverse out))
+            (cond ((not (eq (car pair) :cookie))
+                   (push pair out))
+                  ((not done)
+                   (setf done t)
+                   (push (cons :cookie combined) out))))))))
+
 (defun make-h1-request (acceptor socket remote local headers-in body)
   "Build the HTTP/1.1 request object Hunchentoot would have built.
 
@@ -320,7 +346,7 @@
           (authority (cdr (assoc ":authority" pseudo :test #'string=))))
       (hunchentoot::acceptor-make-request
        acceptor socket
-       :headers-in (acons :host authority regular)
+       :headers-in (acons :host authority (merge-split-cookies regular))
        :content-stream (flexi-streams:make-in-memory-input-stream body)
        :method (intern method :keyword)
        :uri path
