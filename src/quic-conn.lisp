@@ -71,7 +71,10 @@
          (nonce (quic-nonce iv pn))
          (sealed (quic-seal key nonce header payload))
          (protected (concatenate '(simple-array (unsigned-byte 8) (*)) header sealed))
-         (mask (quic-hp-mask hp-key (subseq protected (+ pn-off 4) (+ pn-off 20)))))
+         ;; The header-protection sample is protected[pn-off+4 .. +20];
+         ;; SEALED starts at pn-off+2 in PROTECTED, so the same 16 bytes
+         ;; are sealed[2..18] -- no full-packet SUBSEQ copy needed.
+         (mask (quic-hp-mask hp-key (subseq sealed 2 18))))
     (setf (aref protected 0) (logxor (aref protected 0) (logand (aref mask 0) #x0f)))
     (loop for i below +qpn-length+ do
       (setf (aref protected (+ pn-off i))
@@ -87,7 +90,8 @@
          (pn-off (- (length header) +qpn-length+))
          (sealed (quic-seal key (quic-nonce iv pn) header payload))
          (protected (concatenate '(simple-array (unsigned-byte 8) (*)) header sealed))
-         (mask (quic-hp-mask hp-key (subseq protected (+ pn-off 4) (+ pn-off 20)))))
+         ;; Sample = sealed[2..18]; see QUIC-PROTECT-LONG.
+         (mask (quic-hp-mask hp-key (subseq sealed 2 18))))
     (setf (aref protected 0) (logxor (aref protected 0) (logand (aref mask 0) #x1f)))
     (loop for i below +qpn-length+ do
       (setf (aref protected (+ pn-off i))
@@ -267,7 +271,9 @@
   (subseq (qspace-crypto-out space) (qspace-crypto-sent space)))
 
 (defun qspace-crypto-queue (space bytes)
-  (loop for b across bytes do (vector-push-extend b (qspace-crypto-out space))))
+  ;; Bulk copy: this used to VECTOR-PUSH-EXTEND once per byte (a full
+  ;; generic call per byte, per the disassembly).
+  (ub8-append (qspace-crypto-out space) bytes))
 
 ;;; ---- streams (QUIC byte streams) ----
 

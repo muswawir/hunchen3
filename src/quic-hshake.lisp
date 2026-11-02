@@ -52,10 +52,14 @@
     (when (and (qspace-ack-needed space)
                (>= (qspace-recv-largest space) 0))
       (push (list :ack) frames))
-    (let ((unsent (qspace-crypto-unsent space)))
-      (when (plusp (length unsent))
-        (let* ((off (qspace-crypto-sent space))
-               (chunk (subseq unsent 0 (min (length unsent) 1100))))
+    ;; Chunk straight out of CRYPTO-OUT: QSPACE-CRYPTO-UNSENT would
+    ;; SUBSEQ-copy every unsent byte only for us to keep <=1100 of them.
+    (let* ((off (qspace-crypto-sent space))
+           (total (- (length (qspace-crypto-out space)) off)))
+      (when (plusp total)
+        (let* ((chunk (subseq (qspace-crypto-out space)
+                              off (min (length (qspace-crypto-out space))
+                                       (+ off 1100)))))
           (push (list :crypto off chunk) frames)
           (setf crypto-range (cons off (+ off (length chunk))))
           ;; reserve as in-flight so the next flush sends fresh bytes;
