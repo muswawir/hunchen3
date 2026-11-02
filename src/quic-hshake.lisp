@@ -160,10 +160,19 @@
                            :port (quic-conn-peer-port conn))
       t)))
 
+(defconstant +quic-max-datagram+ 1200
+  "Largest UDP datagram we emit. Coalescing every pending packet into
+   one datagram produced ~2400-byte handshake flights, which IP-fragment
+   at the usual 1500 MTU: lose one fragment and the whole flight waits
+   for the probe timeout. Packets still coalesce, but a datagram is
+   closed before adding a packet would push it past this size (a single
+   packet larger than it — only a padded Initial — travels alone).")
+
 (defun quic-flush (conn)
-  "Build packets for all spaces with pending data, send as one
-   coalesced datagram. Initials are padded to 1200 bytes (RFC 9000
-   §14.4.1, conservative: always, both roles). Caller holds conn lock.
+  "Build packets for all spaces with pending data and send them,
+   coalesced into datagrams of at most +QUIC-MAX-DATAGRAM+ bytes.
+   Initials are padded to 1200 bytes (RFC 9000 §14.4.1, conservative:
+   always, both roles). Caller holds conn lock.
 
    One pass composes at most one packet per space (<=1000 stream bytes
    for space 2), so drain in rounds until nothing is pending: without
@@ -179,13 +188,24 @@
                                               :pad-to (when (= sid 0) 1200))))
             (when pkt (push pkt parts))))
         (unless parts (return))
-        (let ((dgram (apply #'concatenate
-                            '(simple-array (unsigned-byte 8) (*))
-                            (nreverse parts))))
-          (usocket:socket-send (quic-conn-socket conn) dgram (length dgram)
-                               :host (quic-conn-peer-host conn)
-                               :port (quic-conn-peer-port conn))
-          (setf sent t))))
+        (setf parts (nreverse parts))
+        (let ((dgram nil) (dlen 0))
+          (flet ((emit ()
+                   (when dgram
+                     (usocket:socket-send (quic-conn-socket conn)
+                                          (apply #'concatenate
+                                                 '(simple-array (unsigned-byte 8) (*))
+                                                 (nreverse dgram))
+                                          dlen
+                                          :host (quic-conn-peer-host conn)
+                                          :port (quic-conn-peer-port conn))
+                     (setf dgram nil dlen 0 sent t))))
+            (dolist (pkt parts)
+              (when (and dgram (> (+ dlen (length pkt)) +quic-max-datagram+))
+                (emit))
+              (push pkt dgram)
+              (incf dlen (length pkt)))
+            (emit)))))
     sent))
 
 (defun quic-handshake-done-p (conn)
