@@ -63,6 +63,22 @@
         (setf (fill-pointer v) (+ fp n)))))
   v)
 
+(defun ub8-append-from (v seq start)
+  "Bulk-copy SEQ[START:] into V. One REPLACE, no per-byte loop (same
+   fill-pointer dance as UB8-APPEND)."
+  (declare (type (array (unsigned-byte 8) (*)) v)
+           (type fixnum start)
+           (optimize (speed 3) (safety 1)))
+  (let ((n (- (length seq) start)))
+    (declare (type fixnum n))
+    (when (plusp n)
+      (ub8-ensure v n)
+      (let ((fp (fill-pointer v)))
+        (setf (fill-pointer v) (array-dimension v 0))
+        (replace v seq :start1 fp :end1 (+ fp n) :start2 start)
+        (setf (fill-pointer v) (+ fp n)))))
+  v)
+
 (defun ub8-finish (v)
   "Freeze V as a fresh simple octet vector (the single copy-out)."
   (declare (type (array (unsigned-byte 8) (*)) v)

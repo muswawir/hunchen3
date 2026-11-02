@@ -216,6 +216,7 @@
   (send-pn 0)
   (recv-largest -1)
   (recv-seen (make-hash-table))
+  (recv-ranges nil) ; sorted (lo . hi) intervals of received packet numbers
   (ack-needed nil)
   ;; crypto byte-stream state
   (crypto-in (make-array 0 :element-type '(unsigned-byte 8)
@@ -248,8 +249,7 @@
   "Append the fresh tail of BYTES at OFFSET, then absorb any pending
    chunks that now connect. Caller handles the cond dispatch."
   (let ((skip (max 0 (- (qspace-crypto-in-contig space) offset))))
-    (loop for i from skip below (length bytes) do
-      (vector-push-extend (aref bytes i) (qspace-crypto-in space)))
+    (ub8-append-from (qspace-crypto-in space) bytes skip)
     (incf (qspace-crypto-in-contig space) (- (length bytes) skip)))
   (loop
     (let ((hit (assoc (qspace-crypto-in-contig space)
@@ -259,8 +259,7 @@
       (setf (qspace-crypto-pending space)
             (remove hit (qspace-crypto-pending space)))
       (let ((chunk (cdr hit)))
-        (loop for b across chunk do
-          (vector-push-extend b (qspace-crypto-in space)))
+        (ub8-append (qspace-crypto-in space) chunk)
         (incf (qspace-crypto-in-contig space) (length chunk))))))
 
 (defun qspace-crypto-unsent (space)
@@ -311,8 +310,7 @@
   "Append the fresh tail of BYTES at OFFSET, then absorb connected
    pending chunks. Caller holds the stream lock."
   (let ((skip (max 0 (- (qstream-recv-contig stream) offset))))
-    (loop for i from skip below (length bytes) do
-      (vector-push-extend (aref bytes i) (qstream-recv-buf stream)))
+    (ub8-append-from (qstream-recv-buf stream) bytes skip)
     (incf (qstream-recv-contig stream) (- (length bytes) skip)))
   (loop
     (let ((hit (assoc (qstream-recv-contig stream)
@@ -322,8 +320,7 @@
       (setf (qstream-recv-pending stream)
             (remove hit (qstream-recv-pending stream)))
       (let ((chunk (cdr hit)))
-        (loop for b across chunk do
-          (vector-push-extend b (qstream-recv-buf stream)))
+        (ub8-append (qstream-recv-buf stream) chunk)
         (incf (qstream-recv-contig stream) (length chunk))))))
 
 ;;; ---- connection ----

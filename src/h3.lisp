@@ -156,13 +156,12 @@ client-initiated bidi streams; the server accepts them in order."))
 
 (defun h3-read-stream-frames (transport stream-id &key (direction :c2s))
   "Collect H3 frames on STREAM-ID until END."
-  (let ((buf (make-array 0 :element-type '(unsigned-byte 8)
-                           :adjustable t :fill-pointer 0))
+  (let ((buf (make-ub8 4096))
         (frames nil) (done nil))
     (loop until done do
       (multiple-value-bind (chunk end-p)
           (transport-recv transport stream-id :direction direction)
-        (loop for b across chunk do (vector-push-extend b buf))
+        (ub8-append buf chunk)
         (setf done end-p)))
     ;; Incremental parse: keep unconsumed tail (should be empty at END).
     (setf frames (h3-split-frames buf))
@@ -240,7 +239,7 @@ client-initiated bidi streams; the server accepts them in order."))
           (#.+h3-frame-headers+
            (setf headers (qpack-decode-block qctx (cdr f))))
           (#.+h3-frame-data+
-           (loop for b across (cdr f) do (vector-push-extend b body)))
+           (ub8-append body (cdr f)))
           (otherwise nil)))
       (values (cdr (assoc ":status" headers :test #'string=))
               headers body))))
