@@ -163,20 +163,30 @@
 (defun quic-flush (conn)
   "Build packets for all spaces with pending data, send as one
    coalesced datagram. Initials are padded to 1200 bytes (RFC 9000
-   §14.4.1, conservative: always, both roles). Caller holds conn lock."
-  (let ((parts nil))
-    (dolist (sid '(0 1 2))
-      (let ((pkt (quic-build-space-packet conn sid
-                                          :pad-to (when (= sid 0) 1200))))
-        (when pkt (push pkt parts))))
-    (when parts
-      (let ((dgram (apply #'concatenate
-                          '(simple-array (unsigned-byte 8) (*))
-                          (nreverse parts))))
-        (usocket:socket-send (quic-conn-socket conn) dgram (length dgram)
-                             :host (quic-conn-peer-host conn)
-                             :port (quic-conn-peer-port conn))
-        t))))
+   §14.4.1, conservative: always, both roles). Caller holds conn lock.
+
+   One pass composes at most one packet per space (<=1000 stream bytes
+   for space 2), so drain in rounds until nothing is pending: without
+   this the sender is ACK-clocked at one packet per round trip, which
+   on a WAN path caps a large body at ~1000 bytes per RTT. The round
+   cap bounds how long one flush can hold the conn lock; ACKs clock
+   the rest in, exactly as before."
+  (let ((sent nil))
+    (loop repeat 64 do
+      (let ((parts nil))
+        (dolist (sid '(0 1 2))
+          (let ((pkt (quic-build-space-packet conn sid
+                                              :pad-to (when (= sid 0) 1200))))
+            (when pkt (push pkt parts))))
+        (unless parts (return))
+        (let ((dgram (apply #'concatenate
+                            '(simple-array (unsigned-byte 8) (*))
+                            (nreverse parts))))
+          (usocket:socket-send (quic-conn-socket conn) dgram (length dgram)
+                               :host (quic-conn-peer-host conn)
+                               :port (quic-conn-peer-port conn))
+          (setf sent t))))
+    sent))
 
 (defun quic-handshake-done-p (conn)
   "T when the TLS handshake confirmed 1-RTT (server verified CFIN or
@@ -1153,7 +1163,14 @@
                                        :element-type '(unsigned-byte 8)))
          (orig (quic-random-cid))
          (scid (quic-random-cid))
-         (conn (quic-new-conn :client sock host port
+         ;; Resolve once, here: the peer host goes on every socket-send,
+         ;; and usocket re-resolves a string host with a fresh DNS lookup
+         ;; per send (measured ~300 ms each on a slow resolver, pacing
+         ;; every ACK and stream packet at one per DNS round trip).
+         ;; A vector quad resolves locally in libc, no network.
+         (peer (or (first (ignore-errors (usocket:get-hosts-by-name host)))
+                   host))
+         (conn (quic-new-conn :client sock peer port
                               (copy-seq orig) scid)))
     (multiple-value-bind (ckey civ chp) (quic-client-initial-keys orig)
       (multiple-value-bind (skey siv shp) (quic-server-initial-keys orig)
