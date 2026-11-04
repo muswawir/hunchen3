@@ -479,9 +479,7 @@
     (if (not (limits-config-enabled cfg))
         ;; No caps, no deadlines: hand straight to Hunchentoot.
         (values :bypass nil)
-        (let* ((key (limits-peer-key sock))
-               (entry (make-limits-entry :gate nil key)))
-          (declare (ignore entry))
+        (let* ((key (limits-peer-key sock)))
           (multiple-value-bind (verdict) (limits-admit-key key)
             (if (not (eq verdict :ok))
                 (values verdict nil)
