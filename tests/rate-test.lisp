@@ -208,8 +208,11 @@
 ;;; ---- unit: the table is bounded --------------------------------------
 
 (fiveam:test rate-table-bounded
-  "500 distinct peers against a 128-bucket table: the count stays at the
-   bound, the oldest entry is gone, the newest is kept."
+  "500 distinct peers against a 128-bucket table: the count sits at the
+   bound and the newest bucket survives. Eviction is arbitrary (first
+   entry yielded), not LRU — a full-table scan under the admit lock
+   would tax every new peer precisely under distributed pressure —
+   so there is deliberately no assertion about WHICH old entry is gone."
   (fiveam:is (= 4096 *limits-rate-max-entries*)
              "the production bound is documented here, not just in code")
   (let ((*limits-rate-max-entries* 128))
@@ -218,17 +221,16 @@
                       :first-byte-timeout 5 :head-timeout 5
                       :rate-limit 1000 :rate-burst 2)
     (limits-reset)
-    ;; Synthetic timestamps (strictly increasing) make the eviction order
-    ;; deterministic: scheduling jitter cannot flake it.
+    ;; Synthetic timestamps (strictly increasing): scheduling jitter
+    ;; cannot flake the fill math. Eviction ORDER is not asserted —
+    ;; arbitrary eviction makes no promise about which old entry goes.
     (bt:with-lock-held (*limits-lock*)
       (loop for i below 500 for now from 1000 by 1
             do (%rate-allow-locked (format nil "peer-~d" i) 1000 2 now)))
-    (fiveam:is (<= (hash-table-count *limits-rate-buckets*) 128)
-               "the table never grows past the bound")
-    (fiveam:is (null (gethash "peer-0" *limits-rate-buckets*))
-               "the least-recently-updated bucket is evicted first")
+    (fiveam:is (= (hash-table-count *limits-rate-buckets*) 128)
+               "one bucket evicted per over-bound insert: exactly at bound")
     (fiveam:is (not (null (gethash "peer-499" *limits-rate-buckets*)))
-               "the newest bucket survives")))
+               "the newest bucket survives: eviction precedes insertion")))
 
 ;;; ---- unit: loopback exemption ----------------------------------------
 

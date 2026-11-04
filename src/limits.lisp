@@ -354,17 +354,19 @@
   (or (null key)
       (and (limits-config-loopback-exempt cfg) (%loopback-key-p key))))
 
-(defun %rate-evict-oldest-locked ()
-  "Drop the least-recently-updated bucket. The lock must be held; this runs
-   only when the table is full, so the scan stays off the hot path."
-  (let ((oldest-key nil) (oldest-t nil))
+(defun %rate-evict-one-locked ()
+  "Drop one bucket to make room. The lock must be held; this runs only
+   when the table is full, so it stays off the hot path. Eviction is
+   arbitrary (the first entry yielded), not LRU: a full-table scan under
+   the admit lock would cost every new peer ~100us precisely while under
+   distributed pressure, and precision buys nothing — an evicted peer
+   simply restarts with a full bucket on its next request."
+  (block nil
     (maphash (lambda (k b)
-               (let ((u (limits-bucket-updated b)))
-                 (when (or (null oldest-t) (< u oldest-t))
-                   (setf oldest-key k oldest-t u))))
-             *limits-rate-buckets*)
-    (when oldest-key
-      (remhash oldest-key *limits-rate-buckets*))))
+               (declare (ignore b))
+               (remhash k *limits-rate-buckets*)
+               (return nil))
+             *limits-rate-buckets*)))
 
 (defun %rate-fill (bucket rate burst now)
   "Current fill of BUCKET at NOW, refilled from its timestamp."
@@ -380,7 +382,7 @@
   (let ((bucket (gethash key *limits-rate-buckets*)))
     (unless bucket
       (when (>= (hash-table-count *limits-rate-buckets*) *limits-rate-max-entries*)
-        (%rate-evict-oldest-locked))
+        (%rate-evict-one-locked))
       (setf bucket (make-limits-bucket (coerce burst 'double-float) now)
             (gethash key *limits-rate-buckets*) bucket))
     (let ((fill (%rate-fill bucket rate burst now)))
