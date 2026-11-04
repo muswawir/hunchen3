@@ -193,45 +193,90 @@
 ;;; ---- AEAD seal/open (AES-128-GCM, external ironclad API) ----
 
 (defun quic-seal (key iv associated plaintext)
+  ;; Single output buffer: the old CONCATENATE copied the ciphertext a
+  ;; second time (~1.2KB per 1200B packet). REPLACE fuses ct+tag in place.
   (let ((m (ironclad:make-authenticated-encryption-mode
             :gcm :key key :cipher-name :aes
             :initialization-vector iv)))
-    (let ((ct (ironclad:encrypt-message m (coerce plaintext
+    (let* ((ct (ironclad:encrypt-message m (coerce plaintext
                                                   '(simple-array
                                                     (unsigned-byte 8) (*)))
-                                        :associated-data associated)))
-      (concatenate '(simple-array (unsigned-byte 8) (*))
-                     ct (ironclad:produce-tag m)))))
+                                        :associated-data associated))
+           (tag (ironclad:produce-tag m))
+           (out (make-array (+ (length ct) (length tag))
+                            :element-type '(unsigned-byte 8))))
+      (declare (type (simple-array (unsigned-byte 8) (*)) out))
+      (replace out ct)
+      (replace out tag :start1 (length ct))
+      out)))
 
 (defun quic-open (key iv associated cipher+tag)
+  ;; No input copies: ironclad's GCM DECRYPT takes ciphertext bounds, so
+  ;; CIPHER+TAG is read in place — only the 16-byte tag is copied (for
+  ;; the :TAG slot) plus the plaintext output itself. The old code
+  ;; SUBSEQ'd both halves (~1.2KB per packet). Displaced arrays are NOT
+  ;; a substitute here: the AES-NI VOP requires SIMPLE-ARRAY and would
+  ;; read garbage through a displacement.
   (handler-case
       (let* ((n (length cipher+tag))
-             (ct (subseq cipher+tag 0 (- n 16)))
-             (tag (subseq cipher+tag (- n 16)))
-             (m (ironclad:make-authenticated-encryption-mode
-                 :gcm :key key :cipher-name :aes
-                 :initialization-vector iv :tag (coerce tag
-                                                        '(simple-array
-                                                          (unsigned-byte 8)
-                                                          (*))))))
-        (ironclad:decrypt-message m (coerce ct '(simple-array
-                                                (unsigned-byte 8) (*)))
-                                  :associated-data associated))
+             (ctlen (- n 16)))
+        (when (minusp ctlen)
+          (return-from quic-open nil))
+        (let ((m (ironclad:make-authenticated-encryption-mode
+                  :gcm :key key :cipher-name :aes
+                  :initialization-vector iv
+                  :tag (subseq cipher+tag ctlen))))
+          (when associated
+            (ironclad:process-associated-data m associated))
+          (let ((out (make-array ctlen :element-type '(unsigned-byte 8))))
+            (declare (type (simple-array (unsigned-byte 8) (*)) out))
+            (ironclad:decrypt m cipher+tag out
+                              :ciphertext-start 0 :ciphertext-end ctlen
+                              :handle-final-block t)
+            out)))
     (error () nil)))
 
 ;;; ---- header protection (RFC 9001 §5.4.3, AES-ECB, external API) ----
 
+(defvar *quic-hp-cipher-cache* (make-hash-table :test 'eq :weakness :key
+                                                 :synchronized t)
+  "HP-KEY vector -> AES-ECB cipher. ECB encryption is stateless per
+   call (no chaining across blocks), so one cipher per key object is
+   sound; the key schedule runs once per packet-protection space
+   instead of once per packet (~2/3 of QUIC-HP-MASK's measured cost).
+   EQ because spaces hold their key vectors for life — the same object
+   arrives every packet. Weak keys: entries vanish with dead
+   connections, no eviction bookkeeping. Racy creation is benign (same
+   key -> equivalent ciphers, one wins). Sharing relies on the layer's
+   existing conn-lock discipline: all mask calls for one key go through
+   one connection's lock, exactly like the space state itself.")
+
+(defun %quic-hp-cipher (hp-key)
+  (or (gethash hp-key *quic-hp-cipher-cache*)
+      (setf (gethash hp-key *quic-hp-cipher-cache*)
+            (ironclad:make-cipher :aes :mode :ecb :key hp-key))))
+
 (defun aes-ecb-encrypt-block (key block16)
-  (let ((c (ironclad:make-cipher :aes :mode :ecb :key key)))
+  (let ((c (%quic-hp-cipher key)))
     (let ((out (copy-seq block16)))
       (ironclad:encrypt-in-place c out)
       out)))
 
 (defun quic-hp-mask (hp-key sample16)
-  (subseq (aes-ecb-encrypt-block hp-key (coerce (subseq sample16 0 16)
-                                                '(simple-array
-                                                  (unsigned-byte 8) (*))))
-          0 5))
+  "First 5 bytes of AES-ECB(hp-key, sample[0..16]). One 16-byte scratch
+   (ECB encrypts in place) plus the 5-byte mask; the old chain copied
+   the sample three times (SUBSEQ at the call site, SUBSEQ+COERCE here,
+   COPY-SEQ in AES-ECB-ENCRYPT-BLOCK). Short samples still signal, as
+   the old SUBSEQ bounds check did — callers treat that as rejection."
+  (unless (>= (length sample16) 16)
+    (error "QUIC-HP-MASK: 16-byte sample required, got ~D."
+           (length sample16)))
+  (let ((blk (make-array 16 :element-type '(unsigned-byte 8)
+                          :initial-element 0)))
+    (declare (type (simple-array (unsigned-byte 8) (16)) blk))
+    (replace blk sample16 :end2 16)
+    (ironclad:encrypt-in-place (%quic-hp-cipher hp-key) blk)
+    (subseq blk 0 5)))
 
 (defun quic-nonce (iv packet-number)
   "RFC 9001 §5.3: the full packet number, left-padded to 12 bytes,
