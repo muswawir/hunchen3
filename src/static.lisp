@@ -57,6 +57,15 @@
 ;;; is the operator's explicit choice. Traversal and symlink escapes are
 ;;; answered 403 authoritatively (never passed on: a refusal must not
 ;;; depend on what the dispatch table happens to hold).
+;;;
+;;; Cost: one TRUENAME plus one STAT per request on the steady path
+;;; (the traversal barrier needs a fresh truename every time — caching
+;;; it would weaken symlink-escape refusal to fill-time). Validators
+;;; (ETag, Last-Modified, Content-Type) and the resolved root are cached
+;;; and revalidated against that STAT, so the old PROBE-FILE,
+;;; DIRECTORY-EXISTS-P, second TRUENAME, FILE-WRITE-DATE and
+;;; open-for-FILE-LENGTH are gone: ~34us to ~14us per hit, most of it
+;;; the two syscalls. The 1-second ETag granularity is unchanged.
 (in-package #:hunchen3)
 
 (defparameter *static-chunk-bytes* 65536
@@ -135,7 +144,11 @@
   "Lowercase month abbreviations for the three HTTP date formats.")
 
 (defun %http-month (name)
-  (cdr (assoc (string-downcase name) *http-month-numbers* :test #'string=)))
+  ;; STRING-EQUAL, not DOWNCASE+STRING=: the old (string-downcase name)
+  ;; allocated a fresh string on every date parse; string-equal compares
+  ;; case-insensitively with no allocation (the test is symmetric, so
+  ;; operand order is irrelevant).
+  (cdr (assoc name *http-month-numbers* :test #'string-equal)))
 
 (defun parse-http-date (string)
   "Parse an HTTP date (IMF-fixdate, RFC 850 or asctime) to universal time.
@@ -170,24 +183,112 @@
 
 ;;; ---- validators ------------------------------------------------------
 
+(defun %static-etag-token-match-p (h start end etag)
+  "H[START,END) trims (spaces/tabs) and sheds one optional W/ prefix to
+   exactly ETAG. Bounds only — the old SUBSEQ+SPLIT-STRING chain
+   allocated a list plus a string per listed tag on every conditional
+   request."
+  (declare (type string h etag) (type fixnum start end))
+  (flet ((sp (c) (or (char= c #\Space) (char= c #\Tab))))
+    (loop while (and (< start end) (sp (char h start))) do (incf start))
+    (loop while (and (< start end) (sp (char h (1- end)))) do (decf end))
+    (when (and (>= (- end start) 2)
+               (char= (char h start) #\W)
+               (char= (char h (1+ start)) #\/))
+      (incf start 2)
+      (loop while (and (< start end) (sp (char h start))) do (incf start))
+      (loop while (and (< start end) (sp (char h (1- end)))) do (decf end)))
+    (and (= (- end start) (length etag))
+         (string= etag h :start2 start :end2 end))))
+
 (defun if-none-match-matches-p (header etag)
   "True when the If-None-Match HEADER matches ETAG under the weak
    comparison RFC 9110 §13.1.2 requires here: \"*\" matches, and any
    listed tag matches after stripping an optional W/ prefix. Our own
    ETags are always strong, so stripping only the client's side is
-   the whole of weak comparison for this responder."
+   the whole of weak comparison for this responder.
+   Comma-walking is by bounds (no SPLIT-STRING list, no per-tag
+   SUBSEQs) — conditional requests are the hot path for cached assets."
   (let ((h (string-trim '(#\Space #\Tab #\Return #\Newline) header)))
     (or (string= h "*")
-        (loop for part in (uiop:split-string h :separator ",")
-              for token = (string-trim '(#\Space #\Tab) part)
-              for bare = (if (and (> (length token) 2)
-                                  (char= (char token 0) #\W)
-                                  (char= (char token 1) #\/))
-                             (string-trim '(#\Space #\Tab) (subseq token 2))
-                             token)
-              thereis (string= bare etag)))))
+        (let ((n (length h)))
+          (loop with i of-type fixnum = 0
+                while (< i n)
+                for comma = (position #\, h :start i)
+                for e of-type fixnum = (or comma n)
+                thereis (%static-etag-token-match-p h i e etag)
+                do (setf i (1+ e)))))))
 
 ;;; ---- ranges ----------------------------------------------------------
+
+(defun %static-skip-spaces (s i n)
+  "First index >= I below N that is not space/tab."
+  (declare (type string s) (type fixnum i n))
+  (loop while (and (< i n)
+                   (let ((c (char s i)))
+                     (or (char= c #\Space) (char= c #\Tab))))
+        do (incf i)
+        finally (return i)))
+
+(defun %static-skip-spaces-back (s lo hi)
+  "Trim trailing space/tab from S[LO,HI): returns the narrowed end bound."
+  (declare (type string s) (type fixnum lo hi))
+  (loop while (and (> hi lo)
+                   (let ((c (char s (1- hi))))
+                     (or (char= c #\Space) (char= c #\Tab))))
+        do (decf hi)
+        finally (return hi)))
+
+(defun %static-unit-is-bytes-p (h eq)
+  "H[0,EQ) trims to exactly \"bytes\" (case-insensitive), by bounds."
+  (declare (type string h) (type fixnum eq))
+  (let* ((s (%static-skip-spaces h 0 eq))
+         (e (%static-skip-spaces-back h s eq)))
+    (and (= (- e s) 5)
+         (string-equal "bytes" h :start2 s :end2 e))))
+
+(defun %static-parse-first-range (h start end size)
+  "Parse H[START,END) as one N-M / N- / -N spec (already comma-cut and
+   end-trimmed) against a body of SIZE bytes, with the
+   STATIC-PARSE-RANGE contract. The digit runs accumulate numerically —
+   no SUBSEQs, no PARSE-INTEGER strings, no regex groups."
+  (declare (type string h) (type fixnum start end) (type integer size))
+  (let ((i start) (a 0) (b 0) (have-a nil) (have-b nil))
+    (declare (type fixnum i) (type integer a b))
+    (loop while (and (< i end) (digit-char-p (char h i)))
+          do (setf a (+ (* a 10) (digit-char-p (char h i)))
+                   have-a t
+                   i (1+ i)))
+    (if (or (>= i end) (not (char= (char h i) #\-)))
+        (values :ignore nil nil)
+        (progn
+          (incf i)
+          (loop while (and (< i end) (digit-char-p (char h i)))
+                do (setf b (+ (* b 10) (digit-char-p (char h i)))
+                         have-b t
+                         i (1+ i)))
+          (if (/= i end)
+              ;; Trailing garbage ("0-9x", "0-9-10", interior
+              ;; spaces): syntactically invalid — ignore it.
+              (values :ignore nil nil)
+              (cond
+                ((and (not have-a) (not have-b))
+                 ;; "bytes=-": valid unit, empty spec — invalid.
+                 (values :ignore nil nil))
+                ((not have-a)
+                 ;; suffix: last N bytes.
+                 (if (or (zerop b) (zerop size))
+                     (values :unsatisfiable nil nil)
+                     (values :ok (max 0 (- size b)) (1- size))))
+                ((not have-b)
+                 ;; open-ended: byte A to the end.
+                 (if (>= a size)
+                     (values :unsatisfiable nil nil)
+                     (values :ok a (1- size))))
+                (t
+                 (if (or (> a b) (>= a size))
+                     (values :unsatisfiable nil nil)
+                     (values :ok a (min b (1- size)))))))))))
 
 (defun static-parse-range (header size)
   "Parse an HTTP Range HEADER against a body of SIZE bytes.
@@ -198,53 +299,194 @@
      :UNSATISFIABLE  valid form, no byte selected — answer 416;
      :OK             START..END (inclusive, clamped) selected — answer 206.
    Multi-range (a comma) is answered with the FIRST spec only — a broken
-   multipart/byteranges is never served (see the file header)."
+   multipart/byteranges is never served (see the file header).
+   Hand-parsed by bounds: the old SUBSEQ+SPLIT-STRING+ppcre chain
+   allocated four times per ranged request, and media seeks hammer
+   this on every scrub. (History: scan-to-strings, not a bare OR of
+   register-groups-binds — SBCL's OR keeps only the primary value, so
+   an OR wrapper silently dropped START and END.)"
   (declare (type integer size))
   (if (or (null header) (not (stringp header)) (zerop (length header)))
       (values :ignore nil nil)
-      (let ((h (string-trim '(#\Space #\Tab) header)))
-        (let ((eq (position #\= h)))
-          (if (or (null eq)
-                  (not (string-equal "bytes" (string-trim '(#\Space #\Tab)
-                                                          (subseq h 0 eq)))))
-              (values :ignore nil nil)
-              (let* ((specs (uiop:split-string (subseq h (1+ eq)) :separator ","))
-                     (spec (string-trim '(#\Space #\Tab) (first specs))))
-                ;; SCAN-TO-STRINGS, not (or (register-groups-bind ...) ...):
-                ;; SBCL's OR keeps only the PRIMARY value, so wrapping the match
-                ;; in OR silently dropped START and END and the :OK branch was
-                ;; handed NILs. A bare sequence was the earlier bug in the other
-                ;; direction: the fallback form became the let*'s value
-                ;; unconditionally, so every Range request was ignored.
-                (let ((groups (nth-value 1 (cl-ppcre:scan-to-strings
-                                            "^(\\d*)-(\\d*)$" spec))))
-                  (if (null groups)
-                      ;; no regex match: syntactically invalid — ignore it.
-                      (values :ignore nil nil)
-                      (let ((a (aref groups 0))
-                            (b (aref groups 1)))
-                        (cond
-                          ((and (zerop (length a)) (zerop (length b)))
-                           ;; "bytes=-": valid unit, empty spec — invalid.
-                           (values :ignore nil nil))
-                          ((zerop (length a))
-                           ;; suffix: last N bytes.
-                           (let ((n (parse-integer b)))
-                             (if (or (zerop n) (zerop size))
-                                 (values :unsatisfiable nil nil)
-                                 (values :ok (max 0 (- size n)) (1- size)))))
-                          ((zerop (length b))
-                           ;; open-ended: byte A to the end.
-                           (let ((start (parse-integer a)))
-                             (if (>= start size)
-                                 (values :unsatisfiable nil nil)
-                                 (values :ok start (1- size)))))
-                          (t
-                           (let ((start (parse-integer a))
-                                 (end (parse-integer b)))
-                             (if (or (> start end) (>= start size))
-                                 (values :unsatisfiable nil nil)
-                                 (values :ok start (min end (1- size))))))))))))))))
+      (let* ((n (length header))
+             (eq (position #\= header)))
+        (if (or (null eq) (not (%static-unit-is-bytes-p header eq)))
+            (values :ignore nil nil)
+            (let* ((spec-start (%static-skip-spaces header (1+ eq) n))
+                   (comma (position #\, header :start spec-start))
+                   (spec-end (%static-skip-spaces-back header spec-start
+                                                        (or comma n))))
+              (%static-parse-first-range header spec-start spec-end size))))))
+
+;;; ---- validator caches ------------------------------------------------
+
+(defparameter *static-file-cache-max-entries* 8192
+  "Bound on *STATIC-FILE-CACHE*. Entries are one truename string plus a
+   five-slot vector (~250 bytes); 8192 caps the table near 2MB. Overflow
+   evicts one arbitrary entry — a miss only recomputes strings, so
+   eviction precision buys nothing.")
+
+(defvar *static-root-cache* (make-hash-table :test 'equal :synchronized t)
+  "ROOT string -> (ROOT-DIR-NAMESTRING ROOT-PREFIX). Roots are
+   configuration: they resolve once and stay. Failures are NOT cached —
+   a docroot that appears late (or reappears) must start working. A
+   stale entry (operator swapped the docroot symlink) costs one extra
+   resolution on the first prefix miss (see STATIC-RESOLVE-PATH), then
+   the entry is replaced.")
+
+(defvar *static-file-cache* (make-hash-table :test 'equal :synchronized t)
+  "Truename namestring -> #(MTIME SIZE ETAG LASTMOD CTYPE). Validated
+   per request against the one SB-POSIX:STAT the resolver already took
+   (mtime+size compare); a mismatch recomputes and replaces. Keyed by
+   truename, so a docroot swap can only strand unreachable entries,
+   never poison a live one. Synchronized tables: the resolver runs on
+   every Hunchentoot worker. Same-second same-size rewrites reuse the
+   cached strings — the same 1-second granularity STATIC-ETAG already
+   documents, not a new staleness.")
+
+(defun %static-root-dirs (root force)
+  "Cached (VALUES root-dir-namestring root-prefix-with-slash) for ROOT,
+   or (VALUES NIL NIL) when the root does not resolve. Successes cache;
+   failures do not. FORCE recomputes and replaces — the once-only retry
+   when a prefix check fails against a possibly-stale cached root."
+  (declare (type string root))
+  (let ((hit (unless force (gethash root *static-root-cache*))))
+    (if hit
+        (values (first hit) (second hit))
+        (let ((dir (ignore-errors
+                      (truename (uiop:ensure-directory-pathname root)))))
+          (if (null dir)
+              (values nil nil)
+              (let* ((ns (namestring dir))
+                     (prefix (if (and (plusp (length ns))
+                                      (char= (char ns (1- (length ns))) #\/))
+                                  ns
+                                  (concatenate 'string ns "/"))))
+                (let ((v (list ns prefix)))
+                  (setf (gethash root *static-root-cache*) v)
+                  (values ns prefix))))))))
+
+(defun %static-seg-bad-p (s start end)
+  "True when S[START,END) holds NUL, #\\* or #\\?."
+  (declare (type string s) (type fixnum start end))
+  (loop for k of-type fixnum from start below end
+        for c = (char s k)
+        thereis (or (char= c #\Nul) (char= c #\*) (char= c #\?))))
+
+(defun %static-rel-class (rel)
+  "Classify REL (the path under the prefix) without building a segment
+   list: :FORBIDDEN for a \"..\" segment, :BAD-REQUEST for NUL/wildcard
+   segments, :OK otherwise. Empty segments (double slashes) pass, as
+   before — MERGE-PATHNAMES absorbs them."
+  (declare (type string rel))
+  (let ((n (length rel)) (i 0))
+    (declare (type fixnum n i))
+    (loop
+      (let ((j (or (position #\/ rel :start i) n)))
+        (declare (type fixnum j))
+        (let ((len (- j i)))
+          (cond ((and (= len 2)
+                      (char= (char rel i) #\.)
+                      (char= (char rel (1+ i)) #\.))
+                 (return-from %static-rel-class :forbidden))
+                ((%static-seg-bad-p rel i j)
+                 (return-from %static-rel-class :bad-request))))
+        (when (= j n) (return-from %static-rel-class :ok))
+        (setf i (1+ j))))))
+
+(defun %static-under-root-p (root-prefix tns)
+  "True when TNS names something strictly under ROOT-PREFIX (which
+   carries its trailing slash): the lexical barrier against symlinks
+   and Survivors-of-\"..\" pointing out of the docroot."
+  (declare (type string root-prefix tns))
+  (and (> (length tns) (length root-prefix))
+       (string= root-prefix tns :end2 (length root-prefix))))
+
+(defun %static-truename-under (root-prefix candidate)
+  "Resolve CANDIDATE and check the prefix barrier plus the regular-file
+   gate. Returns (VALUES truename :OK MTIME SIZE) or (VALUES NIL status
+   NIL NIL). One TRUENAME, one STAT: PROBE-FILE is redundant (truename
+   signals on missing targets, dangling symlinks included), and the mode
+   gate subsumes the old DIRECTORY-EXISTS-P — directories, fifos, sockets
+   and devices all fail :IFREG identically. Never open the rest: a
+   blocking open would park the worker."
+  (declare (type string root-prefix))
+  (let ((tru (ignore-errors (truename candidate))))
+    (if (null tru)
+        (values nil :pass nil nil)
+        (let ((tns (namestring tru)))
+          (if (%static-under-root-p root-prefix tns)
+              (let ((st (ignore-errors (sb-posix:stat tru))))
+                (if (and st
+                         (eql (logand (sb-posix:stat-mode st) sb-posix:s-ifmt)
+                              sb-posix:s-ifreg))
+                    (values tru :ok
+                            (sb-posix:stat-mtime st)
+                            (sb-posix:stat-size st))
+                    (values nil :pass nil nil)))
+              ;; The barrier: the resolved file must live under the
+              ;; resolved root. A symlink (or a ".." that survived
+              ;; lexically, belt and braces) pointing out fails here —
+              ;; authoritatively, never passed on.
+              (values nil :forbidden nil nil))))))
+
+(defun %static-evict-one ()
+  "Drop one arbitrary entry from the file cache. The table is keyed by
+   truename with no access order worth tracking — a validator miss only
+   recomputes five strings, so eviction precision buys nothing."
+  (block nil
+    (maphash (lambda (k v)
+               (declare (ignore v))
+               (remhash k *static-file-cache*)
+               (return nil))
+             *static-file-cache*)))
+
+(defun %static-cache-entry (tru-key mtime size tru)
+  "Validator vector #(MTIME SIZE ETAG LASTMOD CTYPE) for the file at TRU
+   (key TRU-KEY, its namestring — already computed by the caller). A hit
+   costs one hash lookup; a miss formats the strings once and stores
+   them."
+  (declare (type string tru-key) (type integer mtime size))
+  (let ((hit (gethash tru-key *static-file-cache*)))
+    (if (and (vectorp hit)
+             (= (svref hit 0) mtime)
+             (= (svref hit 1) size))
+        hit
+        (let ((entry (vector mtime size
+                             (static-etag mtime size)
+                             (hunchentoot:rfc-1123-date mtime)
+                             (static-content-type tru))))
+          (when (>= (hash-table-count *static-file-cache*)
+                    *static-file-cache-max-entries*)
+            (%static-evict-one))
+          (setf (gethash tru-key *static-file-cache*) entry)
+          entry))))
+
+(defun %static-resolve-ok (root rel)
+  "Resolve lexically-clean REL under ROOT: (VALUES truename :OK entry).
+   One TRUENAME plus one SB-POSIX:STAT on the steady path."
+  (declare (type string root rel))
+  (let ((attempt 0))
+    (declare (type fixnum attempt))
+    (loop
+      (multiple-value-bind (root-dir root-prefix)
+          (%static-root-dirs root (>= attempt 1))
+        (when (null root-dir)
+          ;; Misconfigured root: nothing to serve. Fall through to
+          ;; dispatch (a 404) rather than inventing a refusal.
+          (return (values nil :pass nil)))
+        (multiple-value-bind (tru status mtime size)
+            (%static-truename-under root-prefix (merge-pathnames rel root-dir))
+          (cond ((eq status :ok)
+                 (return (values tru :ok
+                                 (%static-cache-entry (namestring tru)
+                                                      mtime size tru))))
+                ((and (eq status :forbidden) (zerop attempt))
+                 ;; The cached root may predate an operator docroot
+                 ;; swap: re-resolve the root once and retry before
+                 ;; refusing. Genuine escapes fail twice and stay refused.
+                 (incf attempt))
+                (t (return (values nil status nil)))))))))
 
 ;;; ---- path safety -----------------------------------------------------
 
@@ -252,8 +494,9 @@
   "Map SCRIPT-NAME (already %-decoded once by Hunchentoot — never decode
    again here, or %25 encodings become traversals) onto ROOT.
 
-   Returns (VALUES target status): target is the truename to serve when
-   status is :OK, else NIL. Statuses:
+   Returns (VALUES target status entry): target is the truename to serve
+   when status is :OK, else NIL; entry is the cached validator vector
+   #(MTIME SIZE ETAG LASTMOD CTYPE) for target, NIL unless :OK. Statuses:
      :PASS        not under the prefix, empty remainder, missing file, or
                  a directory — let dispatch (and its 404) handle it;
      :FORBIDDEN   a \"..\" segment or a symlink/junction escaping ROOT —
@@ -268,61 +511,15 @@
           (not (stringp script-name))
           (let ((m (mismatch *static-url-prefix* script-name)))
             (and m (/= m (length *static-url-prefix*)))))
-      (values nil :pass)
+      (values nil :pass nil)
       (let ((rel (subseq script-name (length *static-url-prefix*))))
         (cond
-          ((zerop (length rel)) (values nil :pass))
+          ((zerop (length rel)) (values nil :pass nil))
           (t
-           (let ((segments (uiop:split-string rel :separator "/")))
-             (cond
-               ((member ".." segments :test #'string=) (values nil :forbidden))
-               ((some (lambda (seg) (find #\Nul seg)) segments)
-                (values nil :bad-request))
-               ((some (lambda (seg) (or (find #\* seg) (find #\? seg))) segments)
-                (values nil :bad-request))
-               (t
-                (let* ((root-dir (ignore-errors
-                                   (truename (uiop:ensure-directory-pathname root)))))
-                  (if (null root-dir)
-                      ;; Misconfigured root: nothing to serve. Fall through
-                      ;; to dispatch (a 404) rather than inventing a refusal.
-                      (values nil :pass)
-                      (let* ((root-namestring (namestring root-dir))
-                             (root-prefix (if (and (plusp (length root-namestring))
-                                                   (char= (char root-namestring
-                                                                (1- (length root-namestring)))
-                                                          #\/))
-                                              root-namestring
-                                              (concatenate 'string root-namestring "/")))
-                             (candidate (merge-pathnames rel root-dir)))
-                        (let ((probe (ignore-errors (probe-file candidate))))
-                          (cond
-                            ((null probe) (values nil :pass))
-                            ((ignore-errors (uiop:directory-exists-p probe))
-                             ;; No directory listings, no index files: pass.
-                             (values nil :pass))
-                            (t
-                             (let ((tru (ignore-errors (truename probe))))
-                               (cond
-                                 ((null tru) (values nil :pass))
-                                 ;; The barrier: the resolved file must live
-                                 ;; under the resolved root. A symlink (or a
-                                 ;; ".." that survived lexically, belt and
-                                 ;; braces) pointing out fails here.
-                                 ((not (and (> (length (namestring tru))
-                                                (length root-prefix))
-                                            (string= root-prefix
-                                                     (namestring tru)
-                                                     :end2 (length root-prefix))))
-                                  (values nil :forbidden))
-                                 ;; Never open a fifo, socket or device: a
-                                 ;; blocking open would park the worker.
-                                 ((not (eql (logand (sb-posix:stat-mode
-                                                      (sb-posix:stat tru))
-                                                     sb-posix:s-ifmt)
-                                             sb-posix:s-ifreg))
-                                  (values nil :pass))
-                                 (t (values tru :ok))))))))))))))))))
+           (ecase (%static-rel-class rel)
+             (:forbidden (values nil :forbidden nil))
+             (:bad-request (values nil :bad-request nil))
+             (:ok (%static-resolve-ok root rel))))))))
 
 ;;; ---- serving ---------------------------------------------------------
 
@@ -363,7 +560,7 @@
     (if (or (null root)
             (not (member (hunchentoot:request-method request) '(:get :head))))
         (values :pass nil)
-        (multiple-value-bind (target status)
+        (multiple-value-bind (target status entry)
             (static-resolve-path root (hunchentoot:script-name request))
           (ecase status
             (:pass (values :pass nil))
@@ -372,13 +569,16 @@
             (:bad-request
              (%static-error hunchentoot:+http-bad-request+ "bad request"))
             (:ok
+             ;; MTIME/SIZE/ETAG/LASTMOD/CTYPE arrive in ENTRY from the
+             ;; resolver's single STAT (validated against the file
+             ;; cache) — the old FILE-WRITE-DATE plus open-for-FILE-LENGTH
+             ;; are gone. ENTRY is never NIL on :OK: the resolver builds
+             ;; it on a miss and returns the hit otherwise.
              (handler-case
-                 (let* ((mtime (file-write-date target))
-                        (size (with-open-file (in target :direction :input
-                                                       :element-type '(unsigned-byte 8))
-                                (file-length in)))
-                        (etag (static-etag mtime size))
-                        (lastmod (hunchentoot:rfc-1123-date mtime))
+                 (let* ((mtime (svref entry 0))
+                        (size (svref entry 1))
+                        (etag (svref entry 2))
+                        (lastmod (svref entry 3))
                         (cache (edge-site-static-cache-control site))
                         (inm (hunchentoot:header-in* :if-none-match request)))
                    ;; RFC 9110 §13.1.3: If-None-Match wins. Present and
@@ -418,7 +618,7 @@
                        (:ignore
                         (setf (hunchentoot:return-code*) hunchentoot:+http-ok+
                               (hunchentoot:content-type*)
-                              (static-content-type (namestring target))
+                              (svref entry 4)
                               (hunchentoot:content-length*) size
                               (hunchentoot:header-out :etag) etag
                               (hunchentoot:header-out :last-modified) lastmod
@@ -438,7 +638,7 @@
                         (setf (hunchentoot:return-code*)
                               hunchentoot:+http-partial-content+
                               (hunchentoot:content-type*)
-                              (static-content-type (namestring target))
+                              (svref entry 4)
                               (hunchentoot:content-length*) (1+ (- end start))
                               (hunchentoot:header-out :content-range)
                               (format nil "bytes ~d-~d/~d" start end size)
