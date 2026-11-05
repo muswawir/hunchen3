@@ -194,7 +194,7 @@ chunk normalization, and HTTP/2."))
   (let ((protocol (hunchentoot:server-protocol request)))
     (or (eq protocol :http/1.1) (eq protocol :http/1.0))))
 
-(defun edge-write-refusal (request status body server-header &optional hsts-value)
+(defun edge-write-refusal (request status body server-header &optional hsts-value allow)
   "Answer STATUS with BODY on the connection, then hang up.
 
    Deliberately low-level: SEND-RESPONSE drains the request body first (see the
@@ -206,7 +206,11 @@ chunk normalization, and HTTP/2."))
    Strict-Transport-Security when present: a 413 served over TLS is
    still an HTTPS response, so the edge rule 'every HTTPS answer
    carries HSTS except ACME' holds here too. NIL (plaintext, HSTS
-   off, ACME) writes the head exactly as before."
+   off, ACME) writes the head exactly as before.
+
+   ALLOW (a string, or NIL) is emitted as an Allow header: RFC 9110
+   §15.5.6 requires one on every 405, naming the methods the edge
+   does serve."
   ;; *HUNCHENTOOT-STREAM* is a BINARY stream (format and write-char raise a
   ;; type error on it, measured), so the head is built as text and encoded.
   (let* ((stream (and (boundp 'hunchentoot::*hunchentoot-stream*)
@@ -222,6 +226,8 @@ chunk normalization, and HTTP/2."))
                    (when server-header (line "Server: ~a" server-header))
                    (when hsts-value
                      (line "Strict-Transport-Security: ~a" hsts-value))
+                   (when allow
+                     (line "Allow: ~a" allow))
                    (line "Content-Type: text/plain; charset=utf-8")
                    (line "Content-Length: ~d" (length body-octets))
                    (line "Connection: close")
@@ -264,6 +270,21 @@ chunk normalization, and HTTP/2."))
                ;; nginx's default_server: an unclaimed Host is served by the
                ;; first site rather than by nothing (its branding, its ceiling).
                (site (or (find-edge-site sites host) (first sites))))
+          ;; Method gate: TRACE/TRACK/OPTIONS are refused everywhere on
+          ;; this edge (no CORS here, no TRACE diagnostics) — 405 with
+          ;; Allow (RFC 9110 §15.5.6), decided before ACME, redirects,
+          ;; ceilings and handlers. Carries the site's Server branding
+          ;; and HSTS like any other answer, through the same refusal
+          ;; path as the 413.
+          (when (member (hunchentoot:request-method request)
+                        '(:trace :track :options))
+            (edge-write-refusal request
+                                hunchentoot:+http-method-not-allowed+
+                                "Method Not Allowed"
+                                (edge-site-server-header site)
+                                (request-hsts-value site request)
+                                "GET, HEAD, POST, PUT, DELETE, PATCH")
+            (return-from edge-apply-request (values :served nil)))
           ;; 1.7 Server branding + 2.6 security headers, per RESOLVED site:
           ;; an unclaimed Host is branded by the default site, which is what
           ;; nginx's default_server does, rather than by the library default.
