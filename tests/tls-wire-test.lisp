@@ -61,6 +61,16 @@
        (setf *edge-sites* saved))))
 
 (defclass tw-acceptor (h2-ssl-acceptor) ())
+(defclass tw-gated-acceptor (hunchen3::hunchen3-tls-acceptor) ())
+(defmethod hunchentoot:acceptor-dispatch-request
+    ((acceptor tw-gated-acceptor) request)
+  "Same seam as tw-acceptor, over the PROD-SHAPE acceptor: gate, admission
+   caps and the deadline watchdog are live, which is the whole point — an
+   ungated h2-ssl-acceptor never arms an entry, so the watchdog has nothing
+   to cut and a stalled handshake holds its worker indefinitely."
+  (multiple-value-bind (verdict body) (edge-apply-request request)
+    (if (eq verdict :served) body "hello")))
+
 (defclass tw-plain-acceptor (hunchentoot:easy-acceptor) ())
 
 (defmethod hunchentoot:acceptor-dispatch-request
@@ -279,3 +289,63 @@
                    "fresh default-path handshake completes after the burst")
         (fiveam:is (string= "edge-wire-test" (%tw-header (%tw-sni-headers port "sni.test") "Server"))
                    "fresh SNI-path handshake completes after the burst")))))
+
+;;; ---- handshake deadline: a stalled handshake holds a worker briefly ----
+;;;
+;;; 2026-11-06 prod incident: new TLS handshakes stalled for ~15 min while
+;;; plaintext kept serving. Bursts alone do not wedge current code (the test
+;;; above), so this pins the bound that keeps it that way: the gate arms
+;;; the head deadline at the FIRST byte — the ClientHello — and the
+;;; watchdog cuts the socket even though no HTTP exists yet. A stalled
+;;; handshake therefore costs a worker for HEAD-TIMEOUT seconds, never
+;;; indefinitely, and the cuts are counted, not silent.
+(fiveam:test tls-handshake-trickler-dies-at-the-head-deadline
+  "Five connections stall mid-handshake (partial record, then silence).
+   A fresh handshake still completes, the watchdog cuts every stalled
+   one, and no admission slot leaks."
+  (let ((saved *limits-config*))
+    (unwind-protect
+         (progn
+           (limits-configure :enabled t
+                             :max-connections 1000 :max-per-ip 0
+                             :loopback-exempt nil
+                             :first-byte-timeout 2 :head-timeout 3)
+           (limits-reset)
+           (limits-ensure-watchdog)
+           (%tw-with-sites ((list (%tw-site)))
+             (%tw-with-acceptor (acc tw-gated-acceptor)
+               (let ((port (hunchentoot:acceptor-port acc))
+                     (before (getf (limits-stats) :head-timeouts)))
+                 (let ((holders
+                         (loop repeat 5
+                               collect (let ((s (usocket:socket-connect
+                                                 "127.0.0.1" port
+                                                 :element-type '(unsigned-byte 8))))
+                                         ;; A well-formed TLS record header
+                                         ;; promising 200 body bytes that
+                                         ;; never arrive: the server waits
+                                         ;; inside the handshake, not the
+                                         ;; HTTP layer.
+                                         (write-sequence #(22 3 1 0 200)
+                                                         (usocket:socket-stream s))
+                                         (finish-output (usocket:socket-stream s))
+                                         s))))
+                   (fiveam:is (string= "edge-wire-test"
+                                       (%tw-header (%tw-headers port) "Server"))
+                              "a fresh handshake completes while five are stalled")
+                   (sleep 5)
+                   (fiveam:is (>= (- (getf (limits-stats) :head-timeouts)
+                                      before)
+                                   5)
+                              "the watchdog cut every stalled handshake")
+                   (dolist (s holders)
+                     (ignore-errors (usocket:socket-close s)))
+                   (sleep 1)
+                   (fiveam:is (zerop (getf (limits-stats) :live))
+                              "no admission slot leaked")
+                   (fiveam:is (string= "edge-wire-test"
+                                       (%tw-header (%tw-headers port) "Server"))
+                              "a fresh handshake completes after the cuts"))))))
+      (setf *limits-config* saved)
+      (limits-reset)
+      (limits-stop-watchdog))))

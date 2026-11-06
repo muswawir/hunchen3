@@ -923,6 +923,22 @@
    line: it is what tells an operator (and the tests) that the loop that is
    supposed to be gating is actually running.")
 
+(defun %sock-first-byte-ready-p (sock)
+  "True when SOCK's first byte has arrived, without touching the Lisp stream.
+   USOCKET:WAIT-FOR-INPUT calls LISTEN on the socket's stream first, and on
+   SBCL LISTEN on a buffered socket stream pulls available bytes into the
+   Lisp buffer (measured: MSG_PEEK on the fd reads 0 afterwards while LISTEN
+   still says T). The TLS handshake reads the raw fd (cl+ssl socket BIO), so
+   anything the Lisp buffer ate is lost to it — a gated TLS handshake then
+   polls an empty fd forever (cl+ssl's handshake deadline is NIL). Poll the
+   fd directly instead: the bytes stay in the kernel until the worker reads."
+  #+sbcl
+  (let ((fd (ignore-errors
+              (sb-bsd-sockets:socket-file-descriptor (usocket:socket sock)))))
+    (and fd (sb-sys:wait-until-fd-usable fd :input 0)))
+  #-sbcl
+  (usocket:wait-for-input sock :ready-only t :timeout 0))
+
 (defun limits-gate-pump (pending handoff)
   "Poll PENDING once, without blocking: ((SOCK . DEADLINE) ...).
    A socket with its first byte ready is armed for the head deadline and
@@ -936,7 +952,7 @@
             (deadline (cdr entry)))
         (cond
           ((not (limits-armed-p sock)) nil)          ; the watchdog took it
-          ((usocket:wait-for-input sock :ready-only t :timeout 0)
+          ((%sock-first-byte-ready-p sock)
            (limits-arm-head sock)
            (funcall handoff sock))
           ((and deadline (>= now deadline))

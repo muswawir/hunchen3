@@ -31,7 +31,11 @@ accept()  ──►  GATE  ──►  ADMISSION  ──►  worker (Hunchentoot)
 1. **GATE** (`limits-gate-pump`). A freshly accepted socket is polled, never
    read, and never handed to Hunchentoot until it has sent something. TLS
    ClientHellos and h2c prefaces stay in the kernel buffer, so the gate is
-   transparent to the protocol. A socket that never speaks is closed after
+   transparent to the protocol. The poll is at fd level (`%sock-first-byte-ready-p`):
+   `usocket:wait-for-input` calls `listen` on the Lisp stream first, and on SBCL
+   that pulls available bytes into the Lisp buffer — the TLS handshake reads the
+   raw fd, so buffered bytes are lost to it and the handshake wedges (measured).
+   A socket that never speaks is closed after
    `HUNCHEN3_FIRST_BYTE_TIMEOUT` seconds (default 10) and counted in
    `GATE-TIMEOUTS`. The systemd socket unit's `DeferAcceptSec=` covers the
    same case one layer lower, in the kernel.
