@@ -204,3 +204,78 @@
         ;; A leaked floor on the global context would poison every later
         ;; test in this image, so the reset is not optional.
         (reset-tls-policy)))))
+
+;;; ---- burst regression: handshakes keep completing under abort load ----
+;;;
+;;; 2026-11-06 prod incident: a 45-connection burst coincided with ~15 min
+;;; of stalled NEW TLS handshakes (plaintext :80 unaffected, workers idle,
+;;; recovered by handoff). Bursts against current code do NOT wedge the
+;;; acceptor on either the default or the SNI path — measured, three heavy
+;;; rounds — and this test fails loudly if that ever changes. One round
+;;; only: the property is "no permanent wedge", not throughput, so a single
+;;; burst plus fresh checks on both paths is the whole signal.
+
+(defun %tw-parallel-curls (port n)
+  "N parallel complete handshakes against PORT, each bounded client-side.
+   The SNI callback sees no name here (curl to an IP sends none), so this
+   exercises the default-certificate path; %TW-SNI-CODE below takes the
+   servername-callback path."
+  (uiop:run-program
+   (list "sh" "-c"
+         (format nil "seq 1 ~d | xargs -P ~d -I{} curl -m 8 -sk -o /dev/null -H 'Host: hsts.test' https://127.0.0.1:~d/ >/dev/null 2>&1; true" n n port))
+   :output nil :error-output nil :ignore-error-status t))
+
+(defun %tw-abort-handshakes (port n)
+  "N connections that send 10 garbage bytes mid-handshake then RST.
+   This is the dying-client half of the prod burst (client timeouts and
+   firewall drops landing mid-ClientHello): the server logs an SSL error
+   per one and must keep serving afterwards."
+  (let ((threads
+          (loop repeat n
+                collect (bt:make-thread
+                         (lambda ()
+                           (ignore-errors
+                             (let ((s (usocket:socket-connect "127.0.0.1" port
+                                                             :timeout 5)))
+                               (ignore-errors
+                                 (let ((st (usocket:socket-stream s)))
+                                   (write-sequence #(1 2 3 4 5 6 7 8 9 10) st)
+                                   (finish-output st)))
+                               (ignore-errors (usocket:socket-close s)))))
+                         :name "hunchen3/tw-abort"))))
+    (dolist (th threads) (ignore-errors (bt:join-thread th)))))
+
+(defun %tw-sni-headers (port host)
+  "Full response headers for a handshake carrying SNI HOST (the
+   servername-callback path), via --connect-to so curl keeps the name
+   while dialing loopback. Asserts on headers, not status: the edge seam
+   answers 301 here, and the Server header is this file's proof that a
+   complete handshake reached dispatch."
+  (uiop:run-program
+   (list "sh" "-c"
+         (format nil "timeout 15 curl -sk -D - -o /dev/null --connect-to ~a:443:127.0.0.1:~d https://~a/" host port host))
+   :output :string :error-output nil :ignore-error-status t))
+
+(fiveam:test tls-burst-does-not-wedge-the-acceptor
+  "One 45-handshake burst plus 20 mid-handshake RSTs with an SNI mapping
+   live; a fresh handshake must then complete on the default path and on
+   the SNI path (the seam's Server header on each). Either stalling fails
+   the test."
+  (%tw-with-sites ((list (%tw-site)
+                         (make-edge-site
+                          :hostname "sni.test"
+                          :server-header "edge-wire-test"
+                          :ssl-certificate-file (%tw-cert)
+                          :ssl-privatekey-file (%tw-key))))
+    (%tw-with-acceptor (acc tw-acceptor)
+      (let ((port (hunchentoot:acceptor-port acc)))
+        (fiveam:is (string= "edge-wire-test"
+                            (%tw-header (%tw-headers port) "Server"))
+                   "baseline handshake serves before the burst")
+        (%tw-parallel-curls port 45)
+        (%tw-abort-handshakes port 20)
+        (fiveam:is (string= "edge-wire-test"
+                            (%tw-header (%tw-headers port) "Server"))
+                   "fresh default-path handshake completes after the burst")
+        (fiveam:is (string= "edge-wire-test" (%tw-header (%tw-sni-headers port "sni.test") "Server"))
+                   "fresh SNI-path handshake completes after the burst")))))
