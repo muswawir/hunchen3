@@ -1,4 +1,4 @@
-# hunchen3 — HTTP/2 + HTTP/3 for Hunchentoot
+# hunchen3 — HTTP/2/3 and WebSockets for Hunchentoot
 
 Hunchentoot-only. No app code, no web framework opinions.
 
